@@ -1,4 +1,4 @@
-# Device acceptance (not yet executed)
+# Device acceptance
 
 Run on a non-root Termux Android 15 or 16 device. First preserve existing user resources; use an isolated HOME for initial tests.
 
@@ -22,3 +22,38 @@ bash scripts/device-acceptance.sh
 ~~~
 
 It uses a temporary HOME, preserves the real namespace and emits a JSON report. It exercises normal and offline repair, the physical font-directory link, nine palettes, idempotence, filename classification, terminal configuration preservation and environment activation. A run on desktop Linux is explicitly identified as portable only. The test does not simulate airplane mode, verify native widget rendering, or exercise the live user's existing resources. Those remain separate device acceptance steps.
+
+
+## Physical Android result: 2026-11-28
+
+Source revision: `021770ff3055875f12dc0e26127604d15ee35fba`.
+Distribution: `0.1.0.dev0`.
+
+Evidence: user-supplied terminal output from a physical non-root Termux environment, Android 16, aarch64, Python 3.14.10. The exact device model and Termux app version were not included in the supplied terminal output.
+
+| Existing acceptance criterion | Result |
+| --- | --- |
+| Build wheel and managed install on Android | Pass |
+| Recover empty installation store from previous failed install | Pass |
+| Android without Python os.link | Pass |
+| Disposable HOME smoke test, actual_termux=true | Pass |
+| Fresh read-only check | Pass |
+| Normal and offline repair | Pass |
+| Canonical fonts -> ../fonts alias | Pass |
+| Nine palettes | Pass |
+| Eleven Material PNG roles | Pass, verified upstream |
+| Repeated repair idempotence | Pass |
+| Filename classification | Pass |
+| Terminal configuration preservation (disposable sentinel files) | Pass |
+| Shell environment activation | Pass |
+| Doctor on actual installation | Pass, exit_code=0 |
+| Existing local FiraCode font discovered and selected | Pass |
+| Installed package integrity | Pass, 36 files checked |
+| Both CLI launchers | Pass |
+| Installation transaction state | Clean, no pending transaction |
+
+The first attempt at revision ebeeb077 failed at os.link, which is absent on this Python build. The corrected revision uses atomic libc renameat2 with RENAME_NOREPLACE and successfully recovered the empty installation directory. No deletion or Python downgrade was needed.
+
+Optional build and tomlkit modules were absent; pip, setuptools, wheel and termuxgui were present. Native arbitrary font-file selection is not established, so the reported native effective font remains system.
+
+The disposable harness and live installation are verified on Android. Airplane-mode execution, explicit custom-resource and terminal-font preservation checks, fresh Bash startup, full consumer GUI rendering/filter acceptance, and managed update/rollback/uninstall on the physical device have not yet been demonstrated by the supplied transcript. Linux lifecycle and integration tests remain separate evidence.

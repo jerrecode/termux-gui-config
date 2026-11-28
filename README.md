@@ -1,6 +1,6 @@
 # Termux GUI Config
 
-Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Initial development version 0.1.0.dev0, not an Android-validated release.
+Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Development version 0.1.0.dev0. Managed installation and core acceptance verified on Android 16/aarch64 with Python 3.14.10; not yet a stable release.
 
 ## Install and activate
 
@@ -103,7 +103,7 @@ bash scripts/test.sh
 bash build.sh
 ~~~
 
-CI builds and installs wheels before running regression tests. See [configuration](docs/CONFIGURATION.md), [generic integration](docs/APPLICATION-INTEGRATION.md), [TFSW integration](docs/TERMUX-FSWIDGETS-INTEGRATION.md), [Android acceptance](docs/DEVICE-VALIDATION.md) and [milestones](ROADMAP.md). The project is still under development. Actual Android acceptance remains outstanding. Lifecycle transaction recovery, installed-file integrity checking and Go/Rust/JS/C bindings are implemented. See [bindings](bindings/README.md). A disposable-device smoke test is described in [Android acceptance](docs/DEVICE-VALIDATION.md). Project-wide source license awaits owner selection; the included Material and Roboto assets have their separate Apache-2.0 licenses.
+CI builds and installs wheels before running regression tests. See [configuration](docs/CONFIGURATION.md), [generic integration](docs/APPLICATION-INTEGRATION.md), [TFSW integration](docs/TERMUX-FSWIDGETS-INTEGRATION.md), [Android acceptance](docs/DEVICE-VALIDATION.md) and [milestones](ROADMAP.md). The project is still under development. Core Android acceptance has passed; the remaining physical-device checks are documented in the acceptance record. Lifecycle transaction recovery, installed-file integrity checking and Go/Rust/JS/C bindings are implemented. See [bindings](bindings/README.md). A disposable-device smoke test is described in [Android acceptance](docs/DEVICE-VALIDATION.md). Project-wide source license awaits owner selection; the included Material and Roboto assets have their separate Apache-2.0 licenses.
 
 ## Development verification
 

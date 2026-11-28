@@ -10,10 +10,12 @@ The existing M0–M8 milestone scope is frozen at user request. Complete only th
 | M3 | Conservative initialization, migration, repair, interrupted recovery; core recovery tests passed. |
 | M4 | Verified resource acquisition, offline fallback, provenance; core tests passed. |
 | M5 | Environment, managed install/update/rollback/uninstall and lifecycle recovery; Linux lifecycle and transaction recovery tests passed. |
-| M6 | Python/Bash/JSON, Go/Rust/JS/C bindings and consumer integration; Python/Bash/JSON/Go/Rust/JS/C integration passed; TFSW subprocess contract passed, full consumer GUI execution pending device acceptance. |
-| M7 | Real non-root Android acceptance; disposable harness passed on Linux, physical device execution outstanding. |
-| M8 | Security hardening, performance measurements, final schemas/documentation and release preparation; portable benchmarks, package integrity checks, development artifacts and docs implemented; stable release remains gated on M7. |
+| M6 | Python/Bash/JSON, Go/Rust/JS/C bindings and consumer integration; Python/Bash/JSON/Go/Rust/JS/C integration passed; TFSW subprocess contract passed, full consumer GUI execution not yet demonstrated. |
+| M7 | Real non-root Android acceptance; managed install, disposable harness and live doctor passed on Android 16/aarch64/Python 3.14.10; remaining existing device checks are listed in device validation. |
+| M8 | Security hardening, performance measurements, final schemas/documentation and release preparation; portable benchmarks, package integrity checks, development artifacts and docs implemented; stable release remains gated on outstanding M7 checks and owner license selection. |
 
 Verified baseline: d460cfccca6c54c7feef1e74aa0388990b93dcc0, CI 46129931219, 35 Python tests on each of 3.11 and 3.13, three Go tests, package and portable device harness checks passed. Actual Android execution not yet performed.
 
 Verified implementation: 4547f9cfd9ad700d91e09aede2da8586d5152be6, CI 46130461613 (39 Python tests per version, Go 3, Node 2, Rust 2 and C integration; all jobs passed). CLI error-category completion is included in the subsequent revision. No new milestones or tasks authorized.
+
+Physical Android acceptance evidence: revision 021770ff3055875f12dc0e26127604d15ee35fba passed the user-run install, disposable smoke test and live doctor on Android 16 with Python 3.14.10. See [device validation](docs/DEVICE-VALIDATION.md) for exact coverage and remaining existing acceptance criteria. No scope expansion.
