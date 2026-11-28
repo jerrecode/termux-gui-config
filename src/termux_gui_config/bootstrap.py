@@ -38,11 +38,13 @@ def _lock(paths):
     finally:
         os.close(fd)
 
-def _add_missing(path, table, defaults):
-    """Fill absent simple selection keys, preserving all existing text.
+def edit_selection(path, table, defaults, *, overwrite=False):
+    """Edit a simple TOML selection without rewriting unrelated content.
 
-    Complex TOML table layouts that cannot be edited safely are reported, not rewritten.
+    Complex table layouts are rejected unless the proposed edit parses to
+    exactly the expected data. Explicit changes are backed up.
     """
+    from .environment import _read_owned, _replace
     if not _entry(path):
         text="schema_version = 1\n["+table+"]\n"+"".join(k+" = "+json.dumps(v)+"\n" for k,v in defaults.items())
         publish_new(path,text)
@@ -51,36 +53,89 @@ def _add_missing(path, table, defaults):
     current=data.get(table,{})
     if not isinstance(current,dict):
         raise ValueError("selection must be a table: "+str(path))
-    missing={k:v for k,v in defaults.items() if k not in current}
-    if not missing:
-        return
-    with path.open("rb") as stream:
-        original=stream.read(65537)
-    if len(original)>65536 or tomllib.loads(original.decode("utf-8"))!=data:
+    changes={k:v for k,v in defaults.items() if k not in current or (overwrite and current[k]!=v)}
+    if not changes:
+        return False
+    original,mode=_read_owned(path)
+    if len(original.encode("utf-8"))>65536 or tomllib.loads(original)!=data:
         raise ValueError("configuration changed or oversized")
-    text=original.decode("utf-8")
-    header=re.search(r"(?m)^\s*\["+re.escape(table)+r"\][ \t]*(?:#[^\n]*)?$",text)
-    additions="".join(k+" = "+json.dumps(v)+"\n" for k,v in missing.items())
-    if header:
-        updated=text[:header.end()]+"\n"+additions+text[header.end():]
-    else:
-        updated=text.rstrip()+"\n["+table+"]\n"+additions
+    updated=original
+    # Replace existing simple assignments only inside the exact table.
+    for key,value in changes.items():
+        if key not in current:
+            continue
+        header=re.search(r"(?m)^[ \t]*\["+re.escape(table)+r"\][ \t]*(?:#[^\n]*)?$",updated)
+        if not header:
+            raise ValueError("complex TOML selection; edit manually")
+        next_header=re.search(r"(?m)^[ \t]*\[",updated[header.end():])
+        end=header.end()+next_header.start() if next_header else len(updated)
+        section=updated[header.end():end]
+        # Simple scalar assignments: preserve comments on string values.
+        pattern=r'(?m)^([ \t]*'+re.escape(key)+r'[ \t]*=[ \t]*)(?:"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'|[^#\n]+?)([ \t]*(?:#[^\n]*)?)$'
+        matches=list(re.finditer(pattern,section))
+        if len(matches)!=1:
+            raise ValueError("complex TOML selection; edit manually")
+        m=matches[0]
+        replacement=m.group(1)+json.dumps(value)+m.group(2)
+        updated=updated[:header.end()]+section[:m.start()]+replacement+section[m.end():]+updated[end:]
+    missing={k:v for k,v in changes.items() if k not in current}
+    if missing:
+        header=re.search(r"(?m)^[ \t]*\["+re.escape(table)+r"\][ \t]*(?:#[^\n]*)?$",updated)
+        additions="".join(k+" = "+json.dumps(v)+"\n" for k,v in missing.items())
+        if header:
+            updated=updated[:header.end()]+"\n"+additions+updated[header.end():]
+        else:
+            updated=updated.rstrip()+"\n["+table+"]\n"+additions
     expected=dict(data)
-    expected[table]={**current,**missing}
+    expected[table]={**current,**changes}
     if tomllib.loads(updated)!=expected:
-        raise ValueError("cannot safely edit TOML; add missing selection manually")
-    fd,name=tempfile.mkstemp(prefix=".selection-",dir=path.parent)
-    try:
-        with os.fdopen(fd,"w",encoding="utf-8") as stream:
-            stream.write(updated)
-            stream.flush()
-            os.fsync(stream.fileno())
-        if path.is_symlink() or path.stat().st_size!=len(original) or path.read_bytes()!=original:
-            raise ValueError("configuration changed during repair")
-        os.replace(name,path)
-    finally:
-        if os.path.lexists(name):
-            os.unlink(name)
+        raise ValueError("cannot safely edit TOML; update the selection manually")
+    return _replace(path,original,updated,mode,backup=overwrite)
+
+def _add_missing(path,table,defaults):
+    return edit_selection(path,table,defaults)
+
+def select_resource(family,value,*,home=None,dry_run=False):
+    from .fonts import validate_font, resolve_font
+    from .appearance import normalize_pack
+    paths=Paths.discover(home)
+    def validate():
+        if family=="palettes":
+            palette(value,paths.home)
+            return paths.gui/"appearance.toml","appearance","palette",value
+        if family=="icons":
+            pack=normalize_pack(value)
+            if pack not in IconRegistry(paths.home).packs():
+                raise ValueError("icon pack unavailable")
+            return paths.gui/"appearance.toml","appearance","icon_pack",pack
+        if family=="fonts":
+            validate_font(value)
+            resolve_font(value,paths.home)
+            return paths.gui/"fonts.toml","fonts","default",value
+        raise ValueError("unknown resource family")
+    if dry_run:
+        validate()
+        return {"selected":value,"dry_run":True}
+    with _lock(paths):
+        path,table,key,selected=validate()
+        changed=edit_selection(path,table,{key:selected},overwrite=True)
+    return {"selected":selected,"changed":changed}
+
+def install_defaults(family,*,home=None,offline=False,dry_run=False):
+    paths=Paths.discover(home)
+    if dry_run:
+        return {"family":family,"dry_run":True}
+    with _lock(paths):
+        if family=="palettes":
+            install_palettes(paths.home)
+            return {"palettes":sorted(bundled_palettes())}
+        if family=="icons":
+            registry=IconRegistry(paths.home)
+            registry.install(download=not offline,force_default=True)
+            return {"packs":registry.packs()}
+        if family=="fonts":
+            return initialize_fonts(paths.home)
+        raise ValueError("unknown resource family")
 
 def _run(paths, mutate, offline):
     root=paths.gui

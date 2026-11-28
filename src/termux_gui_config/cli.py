@@ -5,10 +5,11 @@ import shlex
 import sys
 from . import __version__, resolve, check
 from .paths import Paths
-from .appearance import palette, palette_names, shared_defaults
+from .appearance import palette, palette_names, contrast_report
 from .icons import IconRegistry
-from .fonts import font_report
+from .fonts import font_report, discover_fonts, resolve_font
 from .filetypes import load_catalog
+from .bootstrap import select_resource, install_defaults
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
@@ -34,16 +35,18 @@ def main(argv=None):
     q=common(subs.add_parser("env"))
     q.add_argument("--shell",choices=["bash"])
     for group, commands in {"config":("show","validate","get","resolve"),
-                            "palettes":("list","show","validate","selected"),
-                            "icons":("list","selected","resolve"),
-                            "fonts":("selected","resolve"),
+                            "palettes":("list","show","validate","selected","select","install-defaults"),
+                            "icons":("list","show","validate","selected","select","resolve","install-defaults"),
+                            "fonts":("list","selected","resolve","select","validate","init"),
                             "filetypes":("list","show","classify","match","validate")}.items():
         q=subs.add_parser(group)
         sub=q.add_subparsers(dest="action",required=True)
         for cmd in commands:
             a=common(sub.add_parser(cmd))
-            if cmd in ("show","validate") and group=="palettes" or cmd=="show" and group=="filetypes" or cmd=="get" or cmd in ("classify","match") or group=="icons" and cmd=="resolve":
+            if (group in ("palettes","icons","fonts") and cmd in ("show","validate","select")) or (cmd=="show" and group=="filetypes") or cmd in ("get","classify","match") or (group=="icons" and cmd=="resolve"):
                 a.add_argument("value")
+            if group=="palettes" and cmd=="validate":
+                a.add_argument("--contrast",action="store_true")
             if group=="filetypes" and cmd=="match":
                 a.add_argument("--type",action="append",default=[])
                 a.add_argument("--extension",action="append",default=[])
@@ -68,6 +71,14 @@ def main(argv=None):
                     result=result[key]
             elif a.action=="validate" and result["diagnostics"]:
                 code=1
+        elif a.command in ("palettes","icons","fonts") and a.action=="select":
+            if a.app or a.config:
+                raise ValueError("select changes shared configuration only; edit application overrides directly")
+            result=select_resource(a.command,a.value,dry_run=a.dry_run)
+        elif a.command in ("palettes","icons","fonts") and a.action in ("install-defaults","init"):
+            result=install_defaults(a.command,offline=a.offline,dry_run=a.dry_run)
+            if a.command=="fonts" and not a.dry_run and not result["available"]:
+                code=7
         elif a.command=="palettes":
             if a.action=="list":
                 result=palette_names()
@@ -75,19 +86,36 @@ def main(argv=None):
                 result=resolve(a.app,config=a.config).palette
             else:
                 result=palette(a.value)
+                if getattr(a,"contrast",False):
+                    result={"colors":result,"contrast":contrast_report(result)}
         elif a.command=="icons":
             r=IconRegistry()
             if a.action=="list":
                 result=r.packs()
             elif a.action=="selected":
                 result=resolve(a.app,config=a.config).icon_pack
+            elif a.action in ("show","validate"):
+                from .icons import ALIASES
+                from .appearance import normalize_pack
+                name=normalize_pack(a.value)
+                roles=[role for role in ALIASES if r._find(name,role) is not None]
+                result={"pack":name,"compatible":name in r.packs(),"roles":roles}
+                if not result["compatible"]:
+                    code=1
             else:
                 from .icons import IconRenderer
                 import base64
                 data=IconRenderer(r,pack=resolve(a.app,config=a.config).icon_pack).get(a.value)
                 result={"encoding":"base64","png":base64.b64encode(data).decode("ascii")}
         elif a.command=="fonts":
-            result=dict(resolve(a.app,config=a.config).font_resource)
+            if a.action=="list":
+                result=discover_fonts() if (Paths.discover().gui/"fonts").is_symlink() else []
+            elif a.action=="validate":
+                result=font_report(a.value)
+                if not result["available"]:
+                    code=1
+            else:
+                result=dict(resolve(a.app,config=a.config).font_resource)
         else:
             cat=load_catalog(app_id=a.app,explicit=a.config)
             if a.action=="classify":

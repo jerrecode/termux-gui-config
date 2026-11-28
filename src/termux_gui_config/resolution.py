@@ -5,7 +5,7 @@ from types import MappingProxyType
 from collections.abc import Mapping
 import os
 from .appearance import NAME, read_toml, palette, bundled_palettes, normalize_pack
-from .fonts import validate_font, font_report
+from .fonts import validate_font, font_report, discover_fonts
 from .icons import IconRegistry, PACK
 from .filetypes import Catalog, load_catalog
 from .paths import Paths
@@ -24,6 +24,8 @@ class Snapshot:
 
     def as_dict(self):
         return {"palette": self.palette, "icon_pack": self.icon_pack, "font": self.font,
+                "appearance": {"palette":self.palette,"icon_pack":self.icon_pack,"font":self.font},
+                "fonts":{"default":self.font},
                 "colors": dict(self.colors), "font_resource": dict(self.font_resource),
                 "filetypes": dict(self.filetypes.entries), "requested": dict(self.requested),
                 "provenance": dict(self.provenance), "diagnostics": list(self.diagnostics)}
@@ -113,6 +115,16 @@ def resolve(app_id=None, *, home=None, config=None, overrides=None, catalogue=No
     if not report["available"]:
         diagnostics.append("font unavailable: "+str(report.get("error","unknown reason")))
         font="system"
+        for candidate in ("fonts/font.ttf",):
+            fallback=font_report(candidate,paths.home)
+            if fallback["available"]:
+                font=candidate
+                report["resolved_path"]=fallback["path"]
+                break
+        report["fallback_reason"]=report.get("error","requested font unavailable")
+    report["effective"]=font
+    report.setdefault("resolved_path",report["path"] if report["available"] else None)
+    report["renderer_fallback_reason"]="Native arbitrary font-file setter not established" if font!="system" else None
     cat=load_catalog(paths.home,paths.config,app_id=app_id,explicit=catalogue)
     return Snapshot(effective_palette,pack,font,MappingProxyType(dict(colors)),
                     MappingProxyType(report),cat,MappingProxyType(requested),

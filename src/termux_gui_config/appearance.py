@@ -160,3 +160,21 @@ def initialize_selection(home=None, icon_pack=None):
     text='schema_version = 1\n[appearance]\npalette = '+json.dumps(chosen["palette"])+'\nicon_pack = '+json.dumps(chosen["icon_pack"])+'\n'
     publish_new(root/"appearance.toml",text)
     return shared_defaults(home)
+
+def contrast_ratio(a,b):
+    """WCAG relative luminance contrast ratio for two #RRGGBB values."""
+    def luminance(c):
+        if not isinstance(c,str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",c):
+            raise ValueError("expected #RRGGBB")
+        srgb=[int(c[i:i+2],16)/255 for i in (1,3,5)]
+        lin=[x/12.92 if x<=0.04045 else ((x+0.055)/1.055)**2.4 for x in srgb]
+        return sum(x*y for x,y in zip(lin,(0.2126,0.7152,0.0722)))
+    x,y=sorted((luminance(a),luminance(b)))
+    return (y+0.05)/(x+0.05)
+
+def contrast_report(colors):
+    pairs=(("text_primary","background"),("text_primary","surface"),
+           ("text_secondary","background"),("text_secondary","surface"),
+           ("text_on_accent","accent_primary"))
+    return [{"foreground":a,"background":b,"ratio":round(contrast_ratio(colors[a],colors[b]),3),
+             "normal_text_aa":contrast_ratio(colors[a],colors[b])>=4.5} for a,b in pairs]
