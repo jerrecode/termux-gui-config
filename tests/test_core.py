@@ -104,7 +104,7 @@ class CoreTests(unittest.TestCase):
             font_file.write_text('[fonts]\n')
             snap=resolve(app_id,home=self.home)
             self.assertEqual(snap.requested["font"],"fonts/appearance.ttf")
-            font_file.write_text('[fonts]\ndefault="system"\n')
+            font_file.write_text('[appearance]\npalette="graphite"\n[fonts]\ndefault="system"\n')
             snap=resolve(app_id,home=self.home)
             self.assertEqual(snap.font,"system")
             self.assertEqual(snap.palette,"oled-cyan")
