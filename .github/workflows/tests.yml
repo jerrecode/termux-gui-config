@@ -43,3 +43,25 @@ jobs:
           termux-gui-config check --repair --json --offline
           cd bindings/go
           TGC_INTEGRATION=1 go test -v ./...
+
+  other-bindings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install .
+      - run: |
+          export HOME="$(mktemp -d)"
+          unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
+          termux-gui-config check --repair --json --offline
+          TGC_INTEGRATION=1 node --test bindings/js/index.test.mjs
+          cc -std=c11 -Wall -Wextra -Werror bindings/c/tgc.c bindings/c/test.c -o /tmp/tgc-c-test
+          /tmp/tgc-c-test
+          export CARGO_HOME="$RUNNER_TEMP/tgc-cargo"
+          export RUSTUP_HOME="/home/runner/.rustup"
+          TGC_INTEGRATION=1 cargo test --manifest-path bindings/rust/Cargo.toml
