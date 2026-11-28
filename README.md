@@ -104,3 +104,7 @@ bash build.sh
 ~~~
 
 CI builds and installs wheels before running regression tests. See [configuration](docs/CONFIGURATION.md), [generic integration](docs/APPLICATION-INTEGRATION.md), [TFSW integration](docs/TERMUX-FSWIDGETS-INTEGRATION.md), [Android acceptance](docs/DEVICE-VALIDATION.md) and [milestones](ROADMAP.md). The project is still under development. Actual Android acceptance, expanded diagnostics, broader interrupted-operation recovery and optional Rust/JS/C bindings remain incomplete. A Go snapshot helper is available in [bindings/go](bindings/go/README.md). A disposable-device smoke test is described in [Android acceptance](docs/DEVICE-VALIDATION.md). Project-wide source license awaits owner selection; the included Material and Roboto assets have their separate Apache-2.0 licenses.
+
+## Development verification
+
+The frozen [roadmap](ROADMAP.md) governs completion. [Language bindings](bindings/README.md) and [initialization/recovery](docs/INITIALIZATION.md) document the existing implementation. Run `python scripts/benchmark.py` after installing the SDK to measure performance on the actual target environment. The benchmark uses disposable homes and reports wall-clock latency and process peak RSS.

@@ -166,8 +166,14 @@ def installation_report(paths):
         return {"path":str(p),"entrypoints_present":healthy}
     active=release_info(current)
     prior=release_info(previous)
+    # Report unreferenced owned releases without deleting possibly useful recovery data.
+    from itertools import islice
+    referenced={p for p in (current,previous) if p is not None}
+    if transaction:
+        referenced.update(_release_name(base,n) for state in ("before","after") for n in transaction[state].values() if n is not None)
+    unreferenced=[str(p) for p in islice(base.glob("release-*"),1024) if p not in referenced and _owned_marker(p)]
     status="recovery_required" if transaction else "inactive" if current is None else "active" if active["entrypoints_present"] and all(launchers.values()) else "damaged"
-    return {"status":status,"current":active,"previous":prior,"launchers":launchers,"transaction_pending":transaction is not None}
+    return {"status":status,"current":active,"previous":prior,"launchers":launchers,"transaction_pending":transaction is not None,"unreferenced_owned_releases":sorted(unreferenced)}
 
 def _launcher(base):
     shell=shutil.which("sh")
@@ -203,7 +209,10 @@ def _install_launchers(paths,base,created):
             sync_directory(directory)
 
 def _smoke(release):
-    _run([sys.executable,"-I","-c",ENTRY,release/"site","--version"])
+    site=release/"site"
+    if not site.is_dir() or site.is_symlink():
+        raise ValueError("release site missing or unsafe")
+    _run([sys.executable,"-I","-c","import sys; sys.path.insert(0,sys.argv[1]); import termux_gui_config as p; from pathlib import Path; assert Path(p.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve()); print(p.__version__)",site])
 
 def _bootstrap(release,offline):
     args=[sys.executable,"-I","-c",ENTRY,str(release/"site"),"check","--repair","--json"]
@@ -225,7 +234,6 @@ def install(source,*,offline=False,no_shell=False,dry_run=False):
     with _locked(paths) as base:
         _verify_launchers(paths,base)
         old=_target(base,"current")
-        previous=_target(base,"previous")
         release=base/("release-"+uuid.uuid4().hex)
         private_directory(release)
         publish_new(release/".owner",MARK)

@@ -24,6 +24,7 @@ jobs:
       - run: termux-gui-config --version
       - run: for script in *.sh scripts/*.sh; do bash -n "$script" || exit; done
       - run: bash scripts/device-acceptance.sh
+      - run: python scripts/benchmark.py
 
   go-integration:
     runs-on: ubuntu-latest

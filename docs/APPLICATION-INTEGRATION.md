@@ -14,13 +14,13 @@ At runtime, take a snapshot using:
 termux-gui-config config resolve --app my-app --json
 ~~~
 
-Use the effective palette, colors, icon pack, font_resource, filetypes and provenance. Do not rerun bootstrap or invoke the CLI for every filename lookup. Refresh the snapshot only when configuration changes. Go/Rust/JS applications can consume the same JSON via their standard process/JSON APIs. No dedicated bindings are required to begin integration.
+Use the effective palette, colors, icon pack, font_resource, filetypes and provenance. Do not rerun bootstrap or invoke the CLI for every filename lookup. Refresh the snapshot only when configuration changes. Go/Rust/JS/C applications can use the [dedicated snapshot bindings](../bindings/README.md) or their own process/JSON APIs.
 
 Python applications should install the SDK in their own environment and use resolve(app_id="my-app"). Do not write app-specific defaults that pin inherited shared values. Rendering support for font files is backend-dependent.
 
 ## Go
 
-A standard-library-only snapshot helper is available in [bindings/go](../bindings/go/README.md). It resolves once per refresh and exposes an in-memory suffix matcher. Alternatively, Use exec.Command("termux-gui-config", "config", "resolve", "--app", "my-app", "--json").Output(), check the error, then json.Unmarshal into the application's typed snapshot. Cache that snapshot in memory.
+A standard-library-only snapshot helper is available in [bindings/go](../bindings/go/README.md). It resolves once per refresh and exposes an in-memory suffix matcher. Alternatively, use exec.Command("termux-gui-config", "config", "resolve", "--app", "my-app", "--json").Output(), check the error, then json.Unmarshal into the application's typed snapshot. Cache that snapshot in memory.
 
 ## Rust
 

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "palette",
+    "icon_pack",
+    "font",
+    "colors",
+    "font_resource",
+    "filetypes",
+    "requested",
+    "provenance",
+    "diagnostics"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "palette": {
+      "type": "string"
+    },
+    "icon_pack": {
+      "type": "string"
+    },
+    "font": {
+      "type": "string"
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+      }
+    },
+    "font_resource": {
+      "type": "object",
+      "required": [
+        "requested",
+        "effective",
+        "available",
+        "resolved_path",
+        "native_effective",
+        "native_custom_font_supported"
+      ],
+      "properties": {
+        "requested": {
+          "type": "string"
+        },
+        "effective": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "resolved_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "native_effective": {
+          "type": "string"
+        },
+        "native_custom_font_supported": {
+          "type": "boolean"
+        }
+      }
+    },
+    "filetypes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "requested": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
