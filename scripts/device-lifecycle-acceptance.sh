@@ -83,15 +83,15 @@ require_resources(before,"repair")
 config_home=home/".config"
 legacy=config_home/"tfsw"/"fonts.toml"
 legacy.parent.mkdir(parents=True)
-legacy.write_text('[fonts]\\ndefault="system"\\n')
+legacy.write_text('[fonts]\ndefault="system"\n')
 fsapp=config_home/"termux-fswidgets"/"appearance.toml"
 fsapp.parent.mkdir(parents=True)
-fsapp.write_text('[appearance]\\npalette="oled-cyan"\\n')
+fsapp.write_text('[appearance]\npalette="oled-cyan"\n')
 vidapp=config_home/"termux-vidsem"/"fonts.toml"
 vidapp.parent.mkdir(parents=True)
-vidapp.write_text('[appearance]\\npalette="graphite"\\n[fonts]\\n')
+vidapp.write_text('[appearance]\npalette="graphite"\n[fonts]\n')
 explicit=config_home/"acceptance-explicit.toml"
-explicit.write_text('[appearance]\\nfont="system"\\n[fonts]\\ndefault="fonts/font.ttf"\\n')
+explicit.write_text('[appearance]\nfont="system"\n[fonts]\ndefault="fonts/font.ttf"\n')
 app_files=(legacy,fsapp,vidapp,explicit)
 app_before={p:digest(p) for p in app_files}
 def verify_application_contract():
@@ -117,6 +117,7 @@ print("Testing isolated update and rollback...",file=sys.stderr,flush=True)
 second=invoke("bash",source/"update.sh","--offline")
 require(second["release"]!=first["release"],"update did not stage new release")
 require(invoke(exe,"doctor","--json")["installation"]["current"]["integrity"]["ok"],"updated release integrity failed")
+verify_application_contract()
 require(invoke(exe,"rollback","--json")["active"]==first["release"],"rollback did not restore first release")
 require(invoke(exe,"doctor","--json")["ok"],"rollback doctor failed")
 require_resources(before,"update or rollback")
