@@ -110,3 +110,7 @@ User-supplied physical Termux output at TFSW revision `dbbff5adb4f3a387f02beeb5c
 - Installed consumer suite: 195 executed, 194 passed, one error in test_hardlink_fallback because Android Python lacks os.link. Native layout, session, filter and shared-config tests passed. The error is in consumer copy-publication coverage, not the SDK's already-verified Android publication implementation.
 
 Native visual and interactive filter acceptance, fully disconnected airplane mode, and the full consumer release gate remain open. No device verification of this development font-override correction has yet been performed.
+
+### Development font-override acceptance (pending on Android)
+
+The disposable `scripts/device-lifecycle-acceptance.sh` now also creates independent TFSW and VidSem application fixtures, validates legacy and explicit font precedence, checks that a dedicated application font file cannot override the palette, and compares fixture hashes before and after resolution, update, rollback and uninstall. Use a checkout of `fix/application-font-overrides`; the script builds the candidate in a temporary HOME and does not activate it in the real installation. The existing ten lifecycle checks remain mandatory. Record the exact revision and report the two additional checks separately from previous v0.1.0 device evidence.
