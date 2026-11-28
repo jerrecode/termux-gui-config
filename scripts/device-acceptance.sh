@@ -10,7 +10,9 @@ if [[ -z "$exe" ]]; then
     printf '%s\n' 'Install termux-gui-config first.' >&2
     exit 6
 fi
-tmp="$(mktemp -d "${TMPDIR:-$PREFIX/tmp}/tgc-device.XXXXXXXX")"
+temp_root="${TMPDIR:-/tmp}"
+if [[ -z "${TMPDIR:-}" && -n "${PREFIX:-}" && -d "$PREFIX/tmp" ]]; then temp_root="$PREFIX/tmp"; fi
+tmp="$(mktemp -d "$temp_root/tgc-device.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 export HOME="$tmp/home"
 mkdir -m 700 "$HOME"
