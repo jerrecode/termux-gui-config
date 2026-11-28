@@ -17,6 +17,7 @@ from .filetypes import bundled_catalog
 
 from .appearance import (DEFAULT_PACK as PACK, LEGACY_PACK, NAME, gui_root,
                          initialize_dirs, shared_defaults, normalize_pack, publish_bytes, publish_new, sync_directory)
+STAGE_MARKER="termux-gui-config icon staging v1\n"
 ALIASES = {
     "directory": ("directory", "folder", "inode-directory"),
     "file": ("file", "unknown", "application-octet-stream", "text-x-generic"),
@@ -232,12 +233,79 @@ class IconRegistry:
         # subsequently edited user assets. Audit is the current source of truth.
         return recovered
 
+    def staging_report(self):
+        """Bounded discovery of interrupted staging; never follow symlinks."""
+        if not self.root.is_dir() or self.root.is_symlink():
+            return []
+        result=[]
+        with os.scandir(self.root) as stream:
+            for index,entry in enumerate(stream):
+                if index>=1024:
+                    break
+                if not entry.name.startswith(".gui-icons-") or not entry.is_dir(follow_symlinks=False):
+                    continue
+                path=Path(entry.path)
+                marker=path/".owner"
+                try:
+                    fd=os.open(marker,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+                    with os.fdopen(fd,"rb") as f:
+                        info=os.fstat(f.fileno())
+                        owned=(stat.S_ISREG(info.st_mode) and info.st_uid==os.getuid()
+                               and f.read(128)==STAGE_MARKER.encode())
+                except OSError:
+                    owned=False
+                result.append({"path":str(path),"owned":owned,"recoverable":owned and self._complete_stage(path)})
+        return sorted(result,key=lambda entry:entry["path"])
+
+    def _complete_stage(self,path):
+        """Only publish complete, byte-verified upstream-only packs."""
+        pack=path/PACK
+        if pack.is_symlink() or not pack.is_dir() or pack.stat().st_uid!=os.getuid():
+            return False
+        expected={role+".png" for role in bundled()["assets"]}|{"SOURCE.json","LICENSE.txt"}
+        try:
+            if {p.name for p in pack.iterdir()}!=expected or not self._owned_default(pack):
+                return False
+            for role in bundled()["assets"]:
+                _checked_asset(role,_read_png(pack/(role+".png")))
+            license_path=pack/"LICENSE.txt"
+            if license_path.is_symlink() or not license_path.is_file():
+                return False
+            expected_license=files("termux_gui_config").joinpath("defaults","material-icons-LICENSE.txt").read_bytes()
+            with license_path.open("rb") as stream:
+                return stream.read(len(expected_license)+1)==expected_license
+        except (OSError,ValueError,RuntimeError):
+            return False
+
+    def recover_staging(self):
+        """Resume one fully verified interrupted publication; preserve unknown data."""
+        target=self.root/PACK
+        if os.path.lexists(target):
+            return False
+        for entry in self.staging_report():
+            if not entry["recoverable"]:
+                continue
+            staging=Path(entry["path"])
+            if os.path.lexists(target) or not self._complete_stage(staging):
+                return False
+            (staging/PACK).rename(target)
+            sync_directory(self.root)
+            # Only remove our exact marker and empty container. Unexpected files survive.
+            try:
+                (staging/".owner").unlink()
+                staging.rmdir()
+            except OSError:
+                pass
+            return True
+        return False
+
     def install(self, *, download=True, force_default=False):
         # Preserve existing configuration, including unknown/future schemas.
         # This is a shared location; uninstall intentionally never removes it.
         initialize_dirs(self.home)
         from .appearance import private_directory
         private_directory(self.root)
+        self.recover_staging()
         self._fill_owned_default()
         choices=self.packs()
         migrate=PACK in choices and not (self.root/PACK).exists()
@@ -246,6 +314,7 @@ class IconRegistry:
             if os.path.lexists(target):
                 raise ValueError("existing incompatible fallback pack; not overwritten")
             with tempfile.TemporaryDirectory(prefix=".gui-icons-",dir=self.root) as tmp:
+                publish_new(Path(tmp)/".owner",STAGE_MARKER)
                 staging=Path(tmp)/PACK
                 staging.mkdir()
                 upstream=bundled()

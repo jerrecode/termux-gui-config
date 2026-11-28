@@ -184,7 +184,7 @@ def _run(paths, mutate, offline, fix_selections=False):
         if not packs:
             raise ValueError("no compatible icon packs")
         audit=registry.audit_default()
-        return {"packs":packs,"default_audit":audit}
+        return {"packs":packs,"default_audit":audit,"staging":registry.staging_report()}
     stage("icons",icons)
     def selection():
         if mutate:

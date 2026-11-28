@@ -69,7 +69,7 @@ termux-gui-config filetypes match clip.mp4 --type media
 termux-gui-config env --shell bash
 ~~~
 
-Check is read-only. Repair fills missing infrastructure and reports conflicts rather than overwriting existing user resources. Explicit select commands validate the selected resource and back up modified configuration. Add --dry-run to mutating resource commands to avoid writes. Invalid explicit selections are preserved by default; use the relevant select command to correct them.
+Check is read-only. Repair fills missing infrastructure and reports conflicts rather than overwriting existing user resources. Explicit select commands validate the selected resource and back up modified configuration. Add --dry-run to mutating resource commands to avoid writes. Invalid explicit selections are preserved by default; use the relevant select command or check --repair --fix-selections to correct them with backups. See [initialization and recovery](docs/INITIALIZATION.md).
 
 JSON check reports have schema version 1, an ok flag, stages and exit_code. Codes currently used: 0 success, 1 check inconsistency, 2 invalid input/config, 5 lifecycle failure, 7 partial repair, 130 interrupt.
 
