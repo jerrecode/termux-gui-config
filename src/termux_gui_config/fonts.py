@@ -4,6 +4,7 @@ import json
 import os
 import stat
 import tempfile
+import struct
 
 DEFAULT_FONT = "fonts/font.ttf"
 MAX_FONT_BYTES = 32 * 1024 * 1024
@@ -53,8 +54,32 @@ def _font_info(path):
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
     try:
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or not 12 <= info.st_size <= MAX_FONT_BYTES or os.read(fd, 4) not in FONT_HEADERS:
+        if not stat.S_ISREG(info.st_mode) or not 12 <= info.st_size <= MAX_FONT_BYTES:
             raise ValueError("not a bounded SFNT font file")
+        header=os.read(fd,12)
+        if header[:4] not in FONT_HEADERS:
+            raise ValueError("invalid SFNT signature")
+        if header[:4]==b"ttcf":
+            count=int.from_bytes(header[8:12],"big")
+            if not 1<=count<=1024 or 12+4*count>info.st_size:
+                raise ValueError("invalid TTC directory")
+            offsets=struct.unpack(">"+str(count)+"I",os.read(fd,4*count))
+        else:
+            offsets=(0,)
+        for offset in offsets:
+            if offset+12>info.st_size:
+                raise ValueError("invalid SFNT offset")
+            os.lseek(fd,offset,os.SEEK_SET)
+            face=os.read(fd,12)
+            count=int.from_bytes(face[4:6],"big")
+            if face[:4] not in FONT_HEADERS-{b"ttcf"} or not 1<=count<=4096 or offset+12+16*count>info.st_size:
+                raise ValueError("invalid SFNT table directory")
+            directory=os.read(fd,16*count)
+            if len(directory)!=16*count:
+                raise ValueError("truncated SFNT table directory")
+            for _,_,start,length in struct.iter_unpack(">4sIII",directory):
+                if start+length>info.st_size:
+                    raise ValueError("SFNT table outside file")
         return info.st_size
     finally:
         os.close(fd)
@@ -103,6 +128,7 @@ def _copy_font(source, target):
                 os.close(fd)
             stream.flush()
             os.fsync(stream.fileno())
+        _font_info(name)
         try:
             os.link(name, target, follow_symlinks=False)
         except FileExistsError:
@@ -126,6 +152,23 @@ def initialize_fonts(home=None, *, fallback_sources=None):
             pass
     _font_link(root)
     default = target / "font.ttf"
+    selected=shared_font(home)
+    cfg=root/"fonts.toml"
+    from .appearance import read_toml
+    explicit=os.path.lexists(cfg) and "default" in read_toml(cfg).get("fonts",{})
+    if not explicit and not os.path.lexists(default):
+        for candidate in discover_fonts(home):
+            publish_new(cfg, "schema_version = 1\n[fonts]\ndefault = " + json.dumps(candidate) + "\n")
+            return font_report(candidate,home)
+    if selected=="system":
+        return font_report(selected,home)
+    try:
+        resolve_font(selected,home)
+    except (OSError,ValueError,RuntimeError):
+        pass
+    else:
+        publish_new(root / "fonts.toml", "schema_version = 1\n[fonts]\ndefault = " + json.dumps(selected) + "\n")
+        return font_report(selected,home)
     if not os.path.lexists(default):
         if fallback_sources is None:
             fallback_sources = (Path("/system/fonts/Roboto-Regular.ttf"), Path("/system/fonts/Roboto.ttf"),
@@ -159,3 +202,31 @@ def font_report(value=None, home=None):
     else:
         report["available"] = True
     return report
+
+def discover_fonts(home=None):
+    """Bounded discovery of regular font files, without following directory links."""
+    from .appearance import gui_root
+    root=gui_root(home)
+    target=_font_link(root)
+    result=[]
+    visited=0
+    for directory, dirs, names in os.walk(target,followlinks=False):
+        rel=Path(directory).relative_to(target)
+        dirs[:]=sorted(d for d in dirs if not (Path(directory)/d).is_symlink()) if len(rel.parts)<8 else []
+        for name in sorted(names):
+            visited+=1
+            if visited>4096:
+                return tuple(result)
+            path=Path(directory)/name
+            if path.suffix.lower() not in FONT_SUFFIXES or path.is_symlink():
+                continue
+            value="fonts/"+path.relative_to(target).as_posix()
+            try:
+                resolve_font(value,home)
+            except (OSError,ValueError,RuntimeError):
+                continue
+            result.append(value)
+        visited+=len(dirs)+1
+        if visited>4096:
+            break
+    return tuple(sorted(result))

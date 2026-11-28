@@ -10,7 +10,7 @@ import tempfile
 import tomllib
 from .appearance import (gui_root, private_directory, install_palettes, bundled_palettes,
                          read_toml, palette, publish_new, shared_defaults)
-from .fonts import initialize_fonts, shared_font, font_report
+from .fonts import initialize_fonts, shared_font, font_report, discover_fonts
 from .icons import IconRegistry
 from .filetypes import install_filetypes, load_catalog
 from .paths import Paths
@@ -53,7 +53,10 @@ def _add_missing(path, table, defaults):
     missing={k:v for k,v in defaults.items() if k not in current}
     if not missing:
         return
-    original=path.read_bytes()
+    with path.open("rb") as stream:
+        original=stream.read(65537)
+    if len(original)>65536 or tomllib.loads(original.decode("utf-8"))!=data:
+        raise ValueError("configuration changed or oversized")
     text=original.decode("utf-8")
     header=re.search(r"(?m)^\s*\["+re.escape(table)+r"\][ \t]*(?:#[^\n]*)?$",text)
     additions="".join(k+" = "+json.dumps(v)+"\n" for k,v in missing.items())
@@ -71,7 +74,7 @@ def _add_missing(path, table, defaults):
             stream.write(updated)
             stream.flush()
             os.fsync(stream.fileno())
-        if path.is_symlink() or path.read_bytes()!=original:
+        if path.is_symlink() or path.stat().st_size!=len(original) or path.read_bytes()!=original:
             raise ValueError("configuration changed during repair")
         os.replace(name,path)
     finally:
@@ -136,7 +139,9 @@ def _run(paths, mutate, offline):
     def fonts():
         if mutate:
             initialize_fonts(home)
-            _add_missing(root/"fonts.toml","fonts",{"default":"fonts/font.ttf"})
+            choices=discover_fonts(home)
+            default="fonts/font.ttf" if "fonts/font.ttf" in choices else (choices[0] if choices else "fonts/font.ttf")
+            _add_missing(root/"fonts.toml","fonts",{"default":default})
         _missing(root/"fonts.toml")
         raw=read_toml(root/"fonts.toml")
         schema(raw)

@@ -177,7 +177,7 @@ class IconRegistry:
         if preferred and self._find(preferred,"directory") and self._find(preferred,"file"):
             return preferred
         choices=self.packs()
-        return next((n for n in choices if n!=PACK), PACK)
+        return choices[0] if choices else PACK
 
     def install(self, *, download=True):
         # Preserve existing configuration, including unknown/future schemas.
@@ -251,7 +251,7 @@ class IconRenderer:
             except (ValueError,ThumbnailError):
                 pass
         if data is None:
-            data=b64decode(bundled()["assets"][role]["png"],validate=True)
+            data=_checked_asset(role,b64decode(bundled()["assets"][role]["png"],validate=True))
             material=True
         if material:
             role_color=self.palette.get("icon_"+role,self.palette.get("icon_file","#A1AAB8"))
