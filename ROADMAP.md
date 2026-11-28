@@ -11,3 +11,11 @@
 - M8: release hardening, schemas, measurements and complete documentation pending.
 
 Earlier CI run 46128736365 passed 14 tests on each version. Run 46128979474 passed 18 on each. These results apply only to the corresponding commits, not to untested subsequent changes.
+
+## Recovery and integration checkpoint
+
+- Owned missing Material roles and bundled font sidecars now recover without replacing existing user data.
+- Live provenance distinguishes actual verified/custom/missing/invalid bytes.
+- Explicit backed-up selection repair and verified complete icon-stage resumption are implemented and covered by regression tests.
+- M6 Go snapshot library and installed consumer test added; Rust/JS/C dedicated bindings remain outstanding.
+- M7 disposable-device smoke test added; actual Android execution still pending.

@@ -12,3 +12,13 @@ Run on a non-root Termux Android 15 or 16 device. First preserve existing user r
 8. Update, rollback and uninstall; verify shared data survives.
 
 Record device model, Android and Termux versions, commit, commands, outputs and failures. Linux CI is not a substitute.
+
+## Automated disposable-device smoke test
+
+After installing the managed CLI, run:
+
+~~~bash
+bash scripts/device-acceptance.sh
+~~~
+
+It uses a temporary HOME, preserves the real namespace and emits a JSON report. It exercises normal and offline repair, the physical font-directory link, nine palettes, idempotence, filename classification, terminal configuration preservation and environment activation. A run on desktop Linux is explicitly identified as portable only. The test does not simulate airplane mode, verify native widget rendering, or exercise the live user's existing resources. Those remain separate device acceptance steps.

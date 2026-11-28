@@ -74,13 +74,15 @@ func Resolve(ctx context.Context,appID string) (*Snapshot,error) {
 }
 
 type boundedBuffer struct {
-	bytes.Buffer
+	buffer bytes.Buffer
 	limit int
 }
 func (b *boundedBuffer) Write(p []byte)(int,error){
-	if len(p)>b.limit-b.Len(){return 0,errors.New("command output exceeds size limit")}
-	return b.Buffer.Write(p)
+	if len(p)>b.limit-b.buffer.Len(){return 0,errors.New("command output exceeds size limit")}
+	return b.buffer.Write(p)
 }
+func (b *boundedBuffer) Bytes() []byte {return b.buffer.Bytes()}
+func (b *boundedBuffer) String() string {return b.buffer.String()}
 
 // MatchesType performs a case-insensitive suffix test; this is not MIME probing.
 func (s *Snapshot) MatchesType(filename,category string) bool {

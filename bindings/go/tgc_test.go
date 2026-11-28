@@ -27,3 +27,10 @@ func TestInstalledCLI(t *testing.T) {
 	if !s.MatchesType("clip.mp4","media") {t.Fatal("expected video classification")}
 	if s.Palette=="" {t.Fatal("missing effective palette")}
 }
+
+func TestOutputBound(t *testing.T) {
+	b:=&boundedBuffer{limit:4}
+	if _,err:=b.Write([]byte("1234"));err!=nil{t.Fatal(err)}
+	if _,err:=b.Write([]byte("5"));err==nil{t.Fatal("accepted oversized output")}
+	if string(b.Bytes())!="1234"{t.Fatal("buffer exceeded limit")}
+}
