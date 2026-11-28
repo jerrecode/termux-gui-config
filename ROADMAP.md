@@ -1,22 +1,17 @@
-# Milestones and current status
+# Frozen development scope
 
-- M0: initial acceptance passed on Linux (wheel/sdist built, wheel installed, CLI and regression tests ran on Python 3.11 and 3.13).
-- M1: initial resolver with per-key provenance and generic app IDs tested; general schema and error model expansion outstanding.
-- M2: all four resource families implemented; expanded CLI and public namespaces submitted for regression testing.
-- M3: locked conservative bootstrap and legacy Material migration tested; interrupted-stage recovery and explicit invalid-selection policy need further tests.
-- M4: verified bundled icon and Roboto fallback tested (18 tests on each Python version at 4e0da88); download failure, recovery and provenance edge cases outstanding.
-- M5: shell integration and managed lifecycle end-to-end tests passed on Linux.
-- M6: Python and JSON interface and TFSW guide implemented; non-Python bindings and consumer end-to-end smoke tests pending.
-- M7: Android acceptance procedure documented, not executed.
-- M8: release hardening, schemas, measurements and complete documentation pending.
+The existing M0–M8 milestone scope is frozen at user request. Complete only the previously planned work; defect fixes and validation belong to their existing milestones. Do not add milestones, feature work, or new implementation objectives.
 
-Earlier CI run 46128736365 passed 14 tests on each version. Run 46128979474 passed 18 on each. These results apply only to the corresponding commits, not to untested subsequent changes.
+| Milestone | Completion criteria and current status |
+| --- | --- |
+| M0 | Repository and packaging foundation; Linux acceptance passed. |
+| M1 | Configuration resolution, provenance, schema and error model; core passed, final validation ongoing. |
+| M2 | Four shared resource registries; core acceptance passed. |
+| M3 | Conservative initialization, migration, repair, interrupted recovery; core recovery tests passed. |
+| M4 | Verified resource acquisition, offline fallback, provenance; core tests passed. |
+| M5 | Environment, managed install/update/rollback/uninstall and lifecycle recovery; Linux core acceptance passed, transaction recovery under validation. |
+| M6 | Python/Bash/JSON, Go/Rust/JS/C bindings and consumer integration; Python/Bash/JSON/Go passed, remaining bindings and consumer validation outstanding. |
+| M7 | Real non-root Android acceptance; disposable harness passed on Linux, physical device execution outstanding. |
+| M8 | Security hardening, performance measurements, final schemas/documentation and release preparation; ongoing. |
 
-## Recovery and integration checkpoint
-
-- Owned missing Material roles and bundled font sidecars now recover without replacing existing user data.
-- Live provenance distinguishes actual verified/custom/missing/invalid bytes.
-- Explicit backed-up selection repair and verified complete icon-stage resumption are implemented and covered by regression tests.
-- M6 Go snapshot library and installed consumer test added; Rust/JS/C dedicated bindings remain outstanding.
-- M7 disposable-device smoke test added; actual Android execution still pending.
-- CI run 46129874612 passed the expanded recovery suite and Go installed consumer integration. The newer device harness and output-bound regressions are submitted separately for validation.
+Verified baseline: d460cfccca6c54c7feef1e74aa0388990b93dcc0, CI 46129931219, 35 Python tests on each of 3.11 and 3.13, three Go tests, package and portable device harness checks passed. Actual Android execution not yet performed.

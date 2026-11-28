@@ -16,7 +16,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from .appearance import private_directory, publish_new
+from .appearance import private_directory, publish_new, sync_directory
 from .environment import bash_integration
 from .paths import Paths
 
@@ -53,6 +53,7 @@ def _locked(paths):
         if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid():
             raise ValueError("unsafe installation lock")
         fcntl.flock(fd,fcntl.LOCK_EX)
+        _recover_transaction(base)
         yield base
     finally:
         os.close(fd)
@@ -77,14 +78,96 @@ def _switch(base,name,target):
     if target is None:
         if p.is_symlink():
             p.unlink()
+            sync_directory(base)
         return
     tmp=base/(".link-"+uuid.uuid4().hex)
     try:
         tmp.symlink_to(target.name)
         os.replace(tmp,p)
+        sync_directory(base)
     finally:
         if tmp.is_symlink():
             tmp.unlink()
+
+def _release_name(base,name):
+    if name is None:
+        return None
+    if not isinstance(name,str) or not name.startswith("release-") or len(name)!=40 or any(c not in "0123456789abcdef" for c in name[8:]):
+        raise ValueError("invalid transaction release name")
+    target=base/name
+    if not _owned_marker(target):
+        raise ValueError("transaction references unowned release")
+    return target
+
+def _read_transaction(base):
+    path=base/".transaction.json"
+    if not os.path.lexists(path):
+        return None
+    from .environment import _read_owned
+    raw,_=_read_owned(path)
+    if len(raw)>8192:
+        raise ValueError("oversized installation transaction")
+    data=json.loads(raw)
+    if not isinstance(data,dict) or set(data)!={"schema_version","before","after"} or type(data["schema_version"]) is not int or data["schema_version"]!=1:
+        raise ValueError("unsupported installation transaction")
+    for state in ("before","after"):
+        if not isinstance(data[state],dict) or set(data[state])!={"current","previous"}:
+            raise ValueError("invalid transaction state")
+        for name in data[state].values():
+            _release_name(base,name)
+    return data
+
+def _recover_transaction(base):
+    """Finish an authorized pointer switch. Never follow or delete unknown entries."""
+    data=_read_transaction(base)
+    if data is None:
+        return False
+    for pointer in ("current","previous"):
+        current=_target(base,pointer)
+        name=current.name if current else None
+        if name not in (data["before"][pointer],data["after"][pointer]):
+            raise ValueError("installation pointer changed outside transaction")
+    for pointer in ("current","previous"):
+        _switch(base,pointer,_release_name(base,data["after"][pointer]))
+    (base/".transaction.json").unlink()
+    sync_directory(base)
+    return True
+
+def _transition(base,current,previous):
+    """Durably record desired state before either pointer is changed."""
+    def name(p):
+        return p.name if p else None
+    data={"schema_version":1,
+          "before":{p:name(_target(base,p)) for p in ("current","previous")},
+          "after":{"current":name(current),"previous":name(previous)}}
+    if not publish_new(base/".transaction.json",json.dumps(data)+"\n"):
+        raise ValueError("unfinished installation transaction")
+    _recover_transaction(base)
+
+def installation_report(paths):
+    """Read-only managed installation status, including pending recovery."""
+    base=_store(paths)
+    if not os.path.lexists(base):
+        return {"status":"unmanaged","current":None,"previous":None}
+    if not _owned_marker(base):
+        raise ValueError("unowned installation directory")
+    current=_target(base,"current")
+    previous=_target(base,"previous")
+    transaction=_read_transaction(base)
+    _verify_launchers(paths,base)
+    launchers={n:(_bin(paths)/n).is_file() and os.access(_bin(paths)/n,os.X_OK) for n in NAMES}
+    def release_info(p):
+        if p is None:
+            return None
+        site=p/"site"
+        package=site/"termux_gui_config"
+        healthy=(not site.is_symlink() and site.is_dir() and not package.is_symlink() and package.is_dir()
+                 and all((package/n).is_file() and not (package/n).is_symlink() for n in ("__init__.py","cli.py")))
+        return {"path":str(p),"entrypoints_present":healthy}
+    active=release_info(current)
+    prior=release_info(previous)
+    status="recovery_required" if transaction else "inactive" if current is None else "active" if active["entrypoints_present"] and all(launchers.values()) else "damaged"
+    return {"status":status,"current":active,"previous":prior,"launchers":launchers,"transaction_pending":transaction is not None}
 
 def _launcher(base):
     shell=shutil.which("sh")
@@ -115,7 +198,9 @@ def _install_launchers(paths,base,created):
         p=directory/name
         if publish_new(p,_launcher(base)):
             created.append(p)
+        if not p.is_symlink() and p.read_text()==_launcher(base):
             p.chmod(0o700)
+            sync_directory(directory)
 
 def _smoke(release):
     _run([sys.executable,"-I","-c",ENTRY,release/"site","--version"])
@@ -163,17 +248,12 @@ def install(source,*,offline=False,no_shell=False,dry_run=False):
             _install_launchers(paths,base,created)
             if not no_shell:
                 shell_added=bash_integration(paths)
-            _switch(base,"previous",old)
-            try:
-                _switch(base,"current",release)
-            except BaseException:
-                _switch(base,"previous",previous)
-                raise
+            _transition(base,release,old)
             switched=True
             return {"installation":"active","release":str(release),"resources":report,
                     "activation":str(paths.config/"termux-gui-config/env.sh")},0
         finally:
-            if not switched:
+            if not switched and not os.path.lexists(base/".transaction.json") and _target(base,"current")!=release:
                 for p in created:
                     if not p.is_symlink() and p.is_file() and p.read_text()==_launcher(base):
                         p.unlink()
@@ -192,18 +272,17 @@ def rollback(*,dry_run=False):
         if previous is None:
             raise ValueError("no previous release")
         _smoke(previous)
-        _switch(base,"current",previous)
-        try:
-            _switch(base,"previous",current)
-        except BaseException:
-            _switch(base,"current",current)
-            raise
+        _transition(base,previous,current)
         return {"active":str(previous)},0
 
 def update(source=None,*,offline=False,no_shell=False,dry_run=False):
     paths=Paths.discover()
     if source is None:
-        current=_target(_store(paths),"current")
+        if dry_run:
+            current=_target(_store(paths),"current")
+        else:
+            with _locked(paths) as base:
+                current=_target(base,"current")
         if current is None:
             raise ValueError("no active managed installation")
         metadata=current/"source.json"
@@ -240,8 +319,7 @@ def uninstall(*,dry_run=False,remove_shell=True):
             if os.path.lexists(p):
                 p.unlink()
                 removed.append(str(p))
-        for name in ("current","previous"):
-            _switch(base,name,None)
+        _transition(base,None,None)
         for release in base.glob("release-*"):
             if _owned_marker(release):
                 shutil.rmtree(release)

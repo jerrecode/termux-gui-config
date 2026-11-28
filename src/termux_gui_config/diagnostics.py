@@ -21,5 +21,16 @@ def capabilities():
 def doctor(*,home=None,offline=False):
     result=check(home=home,offline=offline)
     result["capabilities"]=capabilities()
-    result["paths"]=Paths.discover(home).exports()
+    paths=Paths.discover(home)
+    result["paths"]=paths.exports()
+    from .lifecycle import installation_report
+    try:
+        result["installation"]=installation_report(paths)
+        if result["installation"]["status"] in ("recovery_required","damaged"):
+            result["ok"]=False
+            result["exit_code"]=1
+    except (OSError,ValueError,RuntimeError) as exc:
+        result["installation"]={"status":"error","error":str(exc)}
+        result["ok"]=False
+        result["exit_code"]=1
     return result
