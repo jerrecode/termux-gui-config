@@ -1,0 +1,279 @@
+"""Staged wheel installation with owned launchers and rollback.
+
+The managed CLI is isolated from application Python environments. Consumers may
+install the same wheel in their own environment to import the SDK.
+"""
+import argparse
+from contextlib import contextmanager
+import fcntl
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import uuid
+from .appearance import private_directory, publish_new
+from .environment import bash_integration
+from .paths import Paths
+
+MARK="termux-gui-config managed installation v1\n"
+NAMES=("termux-gui-config","tgc")
+ENTRY="import sys; sys.path.insert(0,sys.argv.pop(1)); from termux_gui_config.cli import main; raise SystemExit(main())"
+
+def _run(args,**kw):
+    subprocess.run([str(x) for x in args],check=True,stdout=sys.stderr,**kw)
+
+def _owned_dir(path):
+    return not path.is_symlink() and path.is_dir() and path.stat().st_uid==os.getuid()
+
+def _owned_marker(path):
+    p=path/".owner"
+    return _owned_dir(path) and not p.is_symlink() and p.is_file() and p.stat().st_size==len(MARK) and p.read_text()==MARK
+
+def _store(paths):
+    return paths.data/"termux-gui-config"
+
+@contextmanager
+def _locked(paths):
+    base=_store(paths)
+    paths.data.mkdir(parents=True,exist_ok=True,mode=0o700)
+    private_directory(paths.data)
+    if not os.path.lexists(base):
+        private_directory(base)
+        publish_new(base/".owner",MARK)
+    if not _owned_marker(base):
+        raise ValueError("unowned installation directory: "+str(base))
+    fd=os.open(base/".lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
+    try:
+        s=os.fstat(fd)
+        if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid():
+            raise ValueError("unsafe installation lock")
+        fcntl.flock(fd,fcntl.LOCK_EX)
+        yield base
+    finally:
+        os.close(fd)
+
+def _target(base,name):
+    if not _owned_marker(base):
+        raise ValueError("unowned installation directory")
+    p=base/name
+    if not os.path.lexists(p):
+        return None
+    if not p.is_symlink():
+        raise ValueError("unexpected installation pointer: "+str(p))
+    target=p.resolve(strict=True)
+    if target.parent!=base.resolve() or not target.name.startswith("release-") or not _owned_marker(target):
+        raise ValueError("unsafe installation pointer: "+str(p))
+    return target
+
+def _switch(base,name,target):
+    p=base/name
+    if os.path.lexists(p):
+        _target(base,name)
+    if target is None:
+        if p.is_symlink():
+            p.unlink()
+        return
+    tmp=base/(".link-"+uuid.uuid4().hex)
+    try:
+        tmp.symlink_to(target.name)
+        os.replace(tmp,p)
+    finally:
+        if tmp.is_symlink():
+            tmp.unlink()
+
+def _launcher(base):
+    shell=shutil.which("sh")
+    if not shell or any(c.isspace() for c in shell):
+        raise ValueError("cannot find a usable sh interpreter")
+    return "#!"+shell+"\n# termux-gui-config owned launcher v1\nexec "+shlex.quote(sys.executable)+" -I -c "+shlex.quote(ENTRY)+" "+shlex.quote(str(base/"current/site"))+' "$@"\n'
+
+def _bin(paths):
+    return paths.home/".local/bin"
+
+def _verify_launchers(paths,base):
+    directory=_bin(paths)
+    if directory.is_symlink() or directory.parent.is_symlink():
+        raise ValueError("unsafe launcher directory")
+    for name in NAMES:
+        p=directory/name
+        if os.path.lexists(p):
+            if p.is_symlink() or not p.is_file() or p.stat().st_uid!=os.getuid() or p.stat().st_size>8192 or p.read_text()!=_launcher(base):
+                raise ValueError("unowned or incompatible launcher: "+str(p))
+
+def _install_launchers(paths,base,created):
+    directory=_bin(paths)
+    directory.parent.mkdir(exist_ok=True,mode=0o700)
+    private_directory(directory.parent)
+    private_directory(directory)
+    _verify_launchers(paths,base)
+    for name in NAMES:
+        p=directory/name
+        if publish_new(p,_launcher(base)):
+            created.append(p)
+            p.chmod(0o700)
+
+def _smoke(release):
+    _run([sys.executable,"-I","-c",ENTRY,release/"site","--version"])
+
+def _bootstrap(release,offline):
+    args=[sys.executable,"-I","-c",ENTRY,str(release/"site"),"check","--repair","--json"]
+    if offline:
+        args.append("--offline")
+    proc=subprocess.run(args,stdout=subprocess.PIPE,text=True)
+    result=json.loads(proc.stdout)
+    if proc.returncode!=result.get("exit_code"):
+        raise ValueError("bootstrap status mismatch")
+    return result
+
+def install(source,*,offline=False,no_shell=False,dry_run=False):
+    paths=Paths.discover()
+    source=Path(source).resolve(strict=True)
+    if not (source/"pyproject.toml").is_file():
+        raise ValueError("source checkout must contain pyproject.toml")
+    if dry_run:
+        return {"dry_run":True,"source":str(source),"destination":str(_store(paths))},0
+    with _locked(paths) as base:
+        _verify_launchers(paths,base)
+        old=_target(base,"current")
+        previous=_target(base,"previous")
+        release=base/("release-"+uuid.uuid4().hex)
+        private_directory(release)
+        publish_new(release/".owner",MARK)
+        switched=False
+        created=[]
+        shell_added=False
+        try:
+            with tempfile.TemporaryDirectory(prefix="wheel-",dir=base) as tmp:
+                opts=["--no-index","--no-build-isolation"] if offline else []
+                _run([sys.executable,"-m","pip","wheel","--no-deps","--wheel-dir",tmp,*opts,source])
+                wheels=list(Path(tmp).glob("termux_gui_config-*.whl"))
+                if len(wheels)!=1:
+                    raise ValueError("expected exactly one project wheel")
+                _run([sys.executable,"-m","pip","install","--no-deps","--no-index","--target",release/"site",wheels[0]])
+            publish_new(release/"source.json",json.dumps({"source":str(source)})+"\n")
+            _smoke(release)
+            report=_bootstrap(release,offline)
+            if not report["ok"]:
+                return {"installation":"not activated","resources":report},7
+            _install_launchers(paths,base,created)
+            if not no_shell:
+                shell_added=bash_integration(paths)
+            _switch(base,"previous",old)
+            try:
+                _switch(base,"current",release)
+            except BaseException:
+                _switch(base,"previous",previous)
+                raise
+            switched=True
+            return {"installation":"active","release":str(release),"resources":report,
+                    "activation":str(paths.config/"termux-gui-config/env.sh")},0
+        finally:
+            if not switched:
+                for p in created:
+                    if not p.is_symlink() and p.is_file() and p.read_text()==_launcher(base):
+                        p.unlink()
+                if shell_added:
+                    bash_integration(paths,remove=True)
+                if _owned_marker(release):
+                    shutil.rmtree(release)
+
+def rollback(*,dry_run=False):
+    paths=Paths.discover()
+    if dry_run:
+        return {"dry_run":True,"action":"rollback"},0
+    with _locked(paths) as base:
+        current=_target(base,"current")
+        previous=_target(base,"previous")
+        if previous is None:
+            raise ValueError("no previous release")
+        _smoke(previous)
+        _switch(base,"current",previous)
+        try:
+            _switch(base,"previous",current)
+        except BaseException:
+            _switch(base,"current",current)
+            raise
+        return {"active":str(previous)},0
+
+def update(source=None,*,offline=False,no_shell=False,dry_run=False):
+    paths=Paths.discover()
+    if source is None:
+        current=_target(_store(paths),"current")
+        if current is None:
+            raise ValueError("no active managed installation")
+        metadata=current/"source.json"
+        if metadata.is_symlink() or not metadata.is_file() or metadata.stat().st_size>8192:
+            raise ValueError("unsafe release source metadata")
+        source=json.loads(metadata.read_text())["source"]
+    source=Path(source).resolve(strict=True)
+    if not offline and not dry_run:
+        status=subprocess.check_output(["git","-C",str(source),"status","--porcelain"],text=True)
+        if status.strip():
+            raise ValueError("source has local changes; commit or preserve them first")
+        _run(["git","-C",source,"pull","--ff-only"])
+    return install(source,offline=offline,no_shell=no_shell,dry_run=dry_run)
+
+def uninstall(*,dry_run=False,remove_shell=True):
+    paths=Paths.discover()
+    base=_store(paths)
+    if not os.path.lexists(base):
+        return {"removed":[],"shared_resources":"preserved"},0
+    if not _owned_marker(base):
+        raise ValueError("unowned installation directory")
+    if dry_run:
+        _verify_launchers(paths,base)
+        return {"dry_run":True,"software":str(base),"shared_resources":"preserved"},0
+    with _locked(paths):
+        _verify_launchers(paths,base)
+        for name in ("current","previous"):
+            _target(base,name)
+        if remove_shell:
+            bash_integration(paths,remove=True)
+        removed=[]
+        for name in NAMES:
+            p=_bin(paths)/name
+            if os.path.lexists(p):
+                p.unlink()
+                removed.append(str(p))
+        for name in ("current","previous"):
+            _switch(base,name,None)
+        for release in base.glob("release-*"):
+            if _owned_marker(release):
+                shutil.rmtree(release)
+                removed.append(str(release))
+        # Keep marker and lock directory to avoid concurrent lock inode replacement.
+        return {"removed":removed,"shared_resources":"preserved"},0
+
+def main(argv=None):
+    p=argparse.ArgumentParser()
+    p.add_argument("action",choices=("install","update","rollback","uninstall"))
+    p.add_argument("--source")
+    p.add_argument("--offline",action="store_true")
+    p.add_argument("--no-shell-integration",action="store_true")
+    p.add_argument("--dry-run",action="store_true")
+    p.add_argument("--json",action="store_true")
+    a=p.parse_args(argv)
+    try:
+        if a.action=="install":
+            result,code=install(a.source or ".",offline=a.offline,no_shell=a.no_shell_integration,dry_run=a.dry_run)
+        elif a.action=="update":
+            result,code=update(a.source,offline=a.offline,no_shell=a.no_shell_integration,dry_run=a.dry_run)
+        elif a.action=="rollback":
+            result,code=rollback(dry_run=a.dry_run)
+        else:
+            result,code=uninstall(dry_run=a.dry_run,remove_shell=not a.no_shell_integration)
+    except (OSError,ValueError,RuntimeError,subprocess.CalledProcessError) as exc:
+        print(str(exc),file=sys.stderr)
+        result,code={"ok":False,"error":str(exc)},5
+    except KeyboardInterrupt:
+        return 130
+    print(json.dumps(result,indent=None if a.json else 2))
+    return code
+
+if __name__=="__main__":
+    raise SystemExit(main())

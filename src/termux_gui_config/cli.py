@@ -11,6 +11,10 @@ from .fonts import font_report
 from .filetypes import load_catalog
 
 def main(argv=None):
+    argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in ("update","uninstall","rollback"):
+        from .lifecycle import main as lifecycle_main
+        return lifecycle_main(argv)
     p=argparse.ArgumentParser(prog="termux-gui-config")
     p.add_argument("--version",action="version",version=__version__)
     subs=p.add_subparsers(dest="command",required=True)
