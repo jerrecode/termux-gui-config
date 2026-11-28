@@ -45,3 +45,26 @@ class LifecycleRecoveryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     lc._recover_transaction(base)
                 self.assertEqual(lc._target(base,"current"),a)
+
+    def test_record_detects_tampered_installed_bytes(self):
+        import base64
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            release=Path(tmp)
+            site=release/"site"
+            names=("__init__.py","cli.py","defaults/Roboto-Regular.ttf","defaults/material-icons.json")
+            rows=[]
+            for name in names:
+                p=site/"termux_gui_config"/name
+                p.parent.mkdir(parents=True,exist_ok=True)
+                p.write_bytes(b"test")
+                digest=base64.urlsafe_b64encode(hashlib.sha256(b"test").digest()).rstrip(b"=").decode()
+                rows.append(f"termux_gui_config/{name},sha256={digest},4\n")
+            info=site/"termux_gui_config-0.dist-info"
+            info.mkdir()
+            (info/"RECORD").write_text("".join(rows))
+            self.assertTrue(lc._verify_record(release)["ok"])
+            (site/"termux_gui_config/cli.py").write_bytes(b"evil")
+            report=lc._verify_record(release)
+            self.assertFalse(report["ok"])
+            self.assertIn("hash mismatch",report["error"])

@@ -144,6 +144,67 @@ def _transition(base,current,previous):
         raise ValueError("unfinished installation transaction")
     _recover_transaction(base)
 
+def _verify_record(release):
+    """Verify installed package files against the wheel's local RECORD.
+    This detects corruption, not an adversary able to rewrite RECORD itself.
+    """
+    import base64
+    import csv
+    import hashlib
+    from itertools import islice
+    site=release/"site"
+    package=site/"termux_gui_config"
+    if site.is_symlink() or package.is_symlink() or not package.is_dir():
+        return {"ok":False,"checked":0,"error":"missing or unsafe package"}
+    records=list(islice(site.glob("termux_gui_config-*.dist-info"),2))
+    if len(records)!=1 or records[0].is_symlink():
+        return {"ok":False,"checked":0,"error":"missing or ambiguous distribution metadata"}
+    record=records[0]/"RECORD"
+    checked=set()
+    try:
+        from .environment import _read_owned
+        raw,_=_read_owned(record)
+        for row in csv.reader(raw.splitlines()):
+            if len(row)!=3:
+                raise ValueError("invalid RECORD row")
+            name,digest,size=row
+            if not name.startswith("termux_gui_config/") or name.endswith(".pyc"):
+                continue
+            relative=Path(name)
+            if relative.is_absolute() or ".." in relative.parts or name in checked:
+                raise ValueError("unsafe or duplicate RECORD entry")
+            path=site/relative
+            if not path.resolve(strict=True).is_relative_to(package.resolve()) or path.is_symlink():
+                raise ValueError("unsafe installed file")
+            expected=int(size)
+            if not 0<=expected<=32*1024*1024 or not digest.startswith("sha256="):
+                raise ValueError("invalid installed file metadata")
+            fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+            with os.fdopen(fd,"rb") as f:
+                info=os.fstat(f.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size!=expected:
+                    raise ValueError("size mismatch: "+name)
+                h=hashlib.sha256()
+                remaining=expected
+                while remaining:
+                    chunk=f.read(min(65536,remaining))
+                    if not chunk:
+                        raise ValueError("truncated installed file: "+name)
+                    h.update(chunk)
+                    remaining-=len(chunk)
+                if f.read(1):
+                    raise ValueError("installed file grew: "+name)
+            actual="sha256="+base64.urlsafe_b64encode(h.digest()).rstrip(b"=").decode("ascii")
+            if digest!=actual:
+                raise ValueError("hash mismatch: "+name)
+            checked.add(name)
+        required={"termux_gui_config/__init__.py","termux_gui_config/cli.py","termux_gui_config/defaults/Roboto-Regular.ttf","termux_gui_config/defaults/material-icons.json"}
+        if not required<=checked:
+            raise ValueError("RECORD lacks required package files")
+        return {"ok":True,"checked":len(checked)}
+    except (OSError,ValueError,RuntimeError) as exc:
+        return {"ok":False,"checked":len(checked),"error":str(exc)}
+
 def installation_report(paths):
     """Read-only managed installation status, including pending recovery."""
     base=_store(paths)
@@ -163,7 +224,7 @@ def installation_report(paths):
         package=site/"termux_gui_config"
         healthy=(not site.is_symlink() and site.is_dir() and not package.is_symlink() and package.is_dir()
                  and all((package/n).is_file() and not (package/n).is_symlink() for n in ("__init__.py","cli.py")))
-        return {"path":str(p),"entrypoints_present":healthy}
+        return {"path":str(p),"entrypoints_present":healthy,"integrity":_verify_record(p)}
     active=release_info(current)
     prior=release_info(previous)
     # Report unreferenced owned releases without deleting possibly useful recovery data.
@@ -172,7 +233,7 @@ def installation_report(paths):
     if transaction:
         referenced.update(_release_name(base,n) for state in ("before","after") for n in transaction[state].values() if n is not None)
     unreferenced=[str(p) for p in islice(base.glob("release-*"),1024) if p not in referenced and _owned_marker(p)]
-    status="recovery_required" if transaction else "inactive" if current is None else "active" if active["entrypoints_present"] and all(launchers.values()) else "damaged"
+    status="recovery_required" if transaction else "inactive" if current is None else "active" if active["entrypoints_present"] and active["integrity"]["ok"] and all(launchers.values()) else "damaged"
     return {"status":status,"current":active,"previous":prior,"launchers":launchers,"transaction_pending":transaction is not None,"unreferenced_owned_releases":sorted(unreferenced)}
 
 def _launcher(base):
@@ -250,6 +311,9 @@ def install(source,*,offline=False,no_shell=False,dry_run=False):
                 _run([sys.executable,"-m","pip","install","--no-deps","--no-index","--target",release/"site",wheels[0]])
             publish_new(release/"source.json",json.dumps({"source":str(source)})+"\n")
             _smoke(release)
+            integrity=_verify_record(release)
+            if not integrity["ok"]:
+                raise ValueError("staged wheel integrity: "+integrity["error"])
             report=_bootstrap(release,offline)
             if not report["ok"]:
                 return {"installation":"not activated","resources":report},7
@@ -280,6 +344,9 @@ def rollback(*,dry_run=False):
         if previous is None:
             raise ValueError("no previous release")
         _smoke(previous)
+        integrity=_verify_record(previous)
+        if not integrity["ok"]:
+            raise ValueError("previous wheel integrity: "+integrity["error"])
         _transition(base,previous,current)
         return {"active":str(previous)},0
 

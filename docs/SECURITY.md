@@ -7,3 +7,5 @@ Read-only resolution does not download or write. Explicit bootstrap locks the sh
 The bundled Material and Roboto assets have pinned provenance and hashes. A font file's SFNT directory is structurally checked, not fully audited for renderer vulnerabilities. PNG checks cover framing, dimensions and CRCs; material tinting additionally validates the decompressed raster. There is no guarantee against malicious same-UID processes or all concurrent external editors. Installation rollback restores software, not shared resource mutations.
 
 Report security defects privately to the repository owner. No destructive shared-resource purge is provided.
+
+Managed install and rollback verify the installed package files against the local wheel RECORD SHA-256 and size metadata. Doctor reports damaged active packages or pending pointer transitions. RECORD verification detects accidental corruption, not a hostile same-UID actor that can rewrite the metadata. The pointer journal is validated and replayed under the installation lock; it does not transactionally undo shared GUI resource changes.

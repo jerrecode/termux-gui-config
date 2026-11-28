@@ -17,3 +17,5 @@ termux-gui-config check --repair --fix-selections --json --offline
 This may replace an unavailable selection with a validated alternative and creates backups of changed TOML files. Malformed configuration, unsupported schemas and conflicting resource directories still require manual intervention. Standard repair does not replace explicit selections. Dry run is a read-only check, not a complete prospective transaction plan.
 
 File publication uses fsync and no-clobber hard links. Staged directory publication and replacements also synchronize their parent directory. These operations target private Termux/Linux storage, not emulated shared storage. This is not a complete power-loss transactional filesystem.
+
+The managed software lifecycle records current/previous release transitions in an owned journal before publication and replays interrupted transitions under its separate lock. Doctor reports pending transitions and unreferenced owned releases without modifying them. Uninstall removes owned software releases, not shared resources. Files left before ownership metadata was published are not automatically claimed or removed.
