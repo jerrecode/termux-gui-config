@@ -135,6 +135,8 @@ def _copy_font(source, target):
             os.link(name, target, follow_symlinks=False)
         except FileExistsError:
             return False
+        from .appearance import sync_directory
+        sync_directory(target.parent)
         return True
     finally:
         os.unlink(name)
@@ -154,6 +156,7 @@ def initialize_fonts(home=None, *, fallback_sources=None, bundled_fallback=True)
             pass
     _font_link(root)
     default = target / "font.ttf"
+    _recover_bundled_metadata(default)
     selected=shared_font(home)
     cfg=root/"fonts.toml"
     from .appearance import read_toml
@@ -250,6 +253,25 @@ def _install_bundled_font(target):
                 digest.update(chunk)
         if digest.hexdigest()!=manifest["sha256"]:
             raise ValueError("bundled font hash mismatch")
-        if _copy_font(source,target):
-            publish_new(target.parent/"font.ttf.UPSTREAM-LICENSE.txt",resources.joinpath("Roboto-LICENSE.txt").read_text())
-            publish_new(target.parent/"font.ttf.SOURCE.json",json.dumps(manifest,indent=2)+"\n")
+        _copy_font(source,target)
+        _recover_bundled_metadata(target)
+
+def _recover_bundled_metadata(target):
+    """Restore absent sidecars only when current bytes equal the pinned font."""
+    from .appearance import publish_new
+    resources=files("termux_gui_config").joinpath("defaults")
+    manifest=json.loads(resources.joinpath("Roboto-SOURCE.json").read_text())
+    try:
+        fd=os.open(target,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd,"rb") as stream:
+            info=os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size!=manifest["size"]:
+                return False
+            data=stream.read(manifest["size"]+1)
+        if hashlib.sha256(data).hexdigest()!=manifest["sha256"]:
+            return False
+    except OSError:
+        return False
+    publish_new(target.parent/"font.ttf.UPSTREAM-LICENSE.txt",resources.joinpath("Roboto-LICENSE.txt").read_text())
+    publish_new(target.parent/"font.ttf.SOURCE.json",json.dumps(manifest,indent=2)+"\n")
+    return True

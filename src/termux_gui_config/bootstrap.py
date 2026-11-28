@@ -138,7 +138,7 @@ def install_defaults(family,*,home=None,offline=False,dry_run=False):
             return initialize_fonts(paths.home)
         raise ValueError("unknown resource family")
 
-def _run(paths, mutate, offline):
+def _run(paths, mutate, offline, fix_selections=False):
     root=paths.gui
     home=paths.home
     stages={}
@@ -146,6 +146,10 @@ def _run(paths, mutate, offline):
         try:
             detail=action()
             stages[name]={"status":"ok","detail":detail}
+            if name=="icons" and detail.get("default_audit") and detail["default_audit"]["owned_manifest"]:
+                roles=detail["default_audit"]["roles"]
+                if any(v in ("missing","invalid") for v in roles.values()):
+                    stages[name].update(status="error",error="owned default icon roles missing or invalid",remediation="Repair missing roles; manually inspect invalid existing files.")
         except (OSError,ValueError,RuntimeError) as exc:
             stages[name]={"status":"error","error":str(exc),"remediation":"Inspect the named resource; existing entries are preserved."}
     def dirs():
@@ -179,7 +183,8 @@ def _run(paths, mutate, offline):
         packs=registry.packs()
         if not packs:
             raise ValueError("no compatible icon packs")
-        return {"packs":packs,"default_audit":registry.audit_default()}
+        audit=registry.audit_default()
+        return {"packs":packs,"default_audit":audit}
     stage("icons",icons)
     def selection():
         if mutate:
@@ -204,6 +209,25 @@ def _run(paths, mutate, offline):
         table=raw.get("appearance",{})
         if not isinstance(table,dict) or not {"palette","icon_pack"}<=table.keys():
             raise ValueError("missing appearance selection")
+        if fix_selections:
+            from .appearance import normalize_pack
+            changes={}
+            try:
+                palette(table["palette"],home)
+            except (OSError,ValueError,RuntimeError):
+                # A corrupted on-disk fallback is not a valid persisted choice.
+                for name in ("oled-blue",*sorted(bundled_palettes())):
+                    try:
+                        palette(name,home)
+                        changes["palette"]=name
+                        break
+                    except (OSError,ValueError,RuntimeError):
+                        continue
+            choices=registry.packs()
+            if normalize_pack(table["icon_pack"]) not in choices and choices:
+                changes["icon_pack"]=choices[0]
+            if changes:
+                edit_selection(root/"appearance.toml","appearance",changes,overwrite=True)
         selected=shared_defaults(home)
         palette(selected["palette"],home)
         if selected["icon_pack"] not in registry.packs():
@@ -212,7 +236,18 @@ def _run(paths, mutate, offline):
     stage("appearance",selection)
     def fonts():
         if mutate:
-            initialize_fonts(home)
+            try:
+                initialize_fonts(home)
+            except (OSError,ValueError,RuntimeError):
+                if not fix_selections:
+                    raise
+                # Only a valid schema/table and valid directory alias permit editing.
+                raw=read_toml(root/"fonts.toml")
+                schema(raw)
+                choices=discover_fonts(home)
+                if not isinstance(raw.get("fonts"),dict):
+                    raise ValueError("fonts must be a table")
+                edit_selection(root/"fonts.toml","fonts",{"default":"fonts/font.ttf" if "fonts/font.ttf" in choices else choices[0] if choices else "system"},overwrite=True)
             choices=discover_fonts(home)
             default="fonts/font.ttf" if "fonts/font.ttf" in choices else (choices[0] if choices else "fonts/font.ttf")
             _add_missing(root/"fonts.toml","fonts",{"default":default})
@@ -224,6 +259,11 @@ def _run(paths, mutate, offline):
         if not (root/"fonts").is_symlink() or (root/"fonts").resolve()!=paths.font_store.resolve() or paths.font_store.is_symlink() or not paths.font_store.is_dir():
             raise ValueError("missing or conflicting canonical font directory link")
         report=font_report(shared_font(home),home)
+        if not report["available"] and fix_selections:
+            choices=discover_fonts(home)
+            default="fonts/font.ttf" if "fonts/font.ttf" in choices else choices[0] if choices else "system"
+            edit_selection(root/"fonts.toml","fonts",{"default":default},overwrite=True)
+            report=font_report(shared_font(home),home)
         if not report["available"]:
             raise ValueError(report.get("error","font missing"))
         return report
@@ -242,17 +282,19 @@ def _report(stages,mutate,offline):
     return {"schema_version":1,"ok":not failed,"mode":"repair" if mutate else "check",
             "offline":offline,"stages":stages,"exit_code":(7 if mutate else 1) if failed else 0}
 
-def check(*,home=None,repair=False,offline=False,dry_run=False):
+def check(*,home=None,repair=False,offline=False,dry_run=False,fix_selections=False):
     paths=Paths.discover(home)
+    if fix_selections and not repair:
+        raise ValueError("fix_selections requires repair")
     if not repair or dry_run:
         return _run(paths,False,offline)
     try:
         with _lock(paths):
-            return _run(paths,True,offline)
+            return _run(paths,True,offline,fix_selections)
     except (OSError,ValueError,RuntimeError) as exc:
         return _report({"lock":{"status":"error","error":str(exc)}},True,offline)
 
-def initialize(*,home=None,offline=False,dry_run=False):
-    return check(home=home,repair=True,offline=offline,dry_run=dry_run)
+def initialize(*,home=None,offline=False,dry_run=False,fix_selections=False):
+    return check(home=home,repair=True,offline=offline,dry_run=dry_run,fix_selections=fix_selections)
 
 repair=initialize

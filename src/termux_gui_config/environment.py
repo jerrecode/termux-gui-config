@@ -4,7 +4,7 @@ import shlex
 import stat
 import tempfile
 import time
-from .appearance import private_directory, publish_new
+from .appearance import private_directory, publish_new, sync_directory
 
 BEGIN="# BEGIN termux-gui-config managed environment"
 END="# END termux-gui-config managed environment"
@@ -44,6 +44,7 @@ def _replace(path,old,new,mode,backup=False):
         if _read_owned(path)[0]!=old:
             raise ValueError("file changed during edit")
         os.replace(tmp,path)
+        sync_directory(path.parent)
     finally:
         if os.path.lexists(tmp):
             os.unlink(tmp)

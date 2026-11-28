@@ -23,7 +23,7 @@ class Snapshot:
     diagnostics: tuple[str, ...]
 
     def as_dict(self):
-        return {"palette": self.palette, "icon_pack": self.icon_pack, "font": self.font,
+        return {"schema_version":1,"palette": self.palette, "icon_pack": self.icon_pack, "font": self.font,
                 "appearance": {"palette":self.palette,"icon_pack":self.icon_pack,"font":self.font},
                 "fonts":{"default":self.font},
                 "colors": dict(self.colors), "font_resource": dict(self.font_resource),
@@ -50,8 +50,8 @@ def resolve(app_id=None, *, home=None, config=None, overrides=None, catalogue=No
         if not isinstance(table,dict):
             raise ValueError(f"{source}: {kind} must be a table")
         table = dict(table)
-        if kind=="fonts" and "default" in table:
-            table={"font":table["default"]}
+        if kind=="fonts":
+            table={"font":table["default"]} if "default" in table else {}
         if kind=="appearance" and app_id=="termux-fswidgets":
             browser=data.get("browser",{})
             if isinstance(browser,dict) and "icon_pack" in browser:
@@ -66,13 +66,16 @@ def resolve(app_id=None, *, home=None, config=None, overrides=None, catalogue=No
             provenance[k]=str(source)
     legacy=root.parent/"icons.toml"
     if os.path.lexists(legacy):
-        data=read_toml(legacy)
-        schema(data)
-        table=data.get("icons",{})
-        if not isinstance(table,dict):
-            raise ValueError("legacy icons must be a table")
-        if "pack" in table:
-            merge({"appearance":{"icon_pack":table["pack"]}},legacy)
+        try:
+            data=read_toml(legacy)
+            schema(data)
+            table=data.get("icons",{})
+            if not isinstance(table,dict):
+                raise ValueError("legacy icons must be a table")
+            if "pack" in table:
+                merge({"appearance":{"icon_pack":table["pack"]}},legacy)
+        except (OSError,ValueError,RuntimeError) as exc:
+            diagnostics.append(f"legacy icons config ignored: {exc}")
     for path,kind in ((root/"appearance.toml","appearance"),(root/"fonts.toml","fonts")):
         if os.path.lexists(path):
             merge(read_toml(path),path,kind)
@@ -115,7 +118,11 @@ def resolve(app_id=None, *, home=None, config=None, overrides=None, catalogue=No
     if not report["available"]:
         diagnostics.append("font unavailable: "+str(report.get("error","unknown reason")))
         font="system"
-        for candidate in ("fonts/font.ttf",):
+        try:
+            candidates=("fonts/font.ttf",)+discover_fonts(paths.home)
+        except (OSError,ValueError,RuntimeError):
+            candidates=("fonts/font.ttf",)
+        for candidate in dict.fromkeys(candidates):
             fallback=font_report(candidate,paths.home)
             if fallback["available"]:
                 font=candidate

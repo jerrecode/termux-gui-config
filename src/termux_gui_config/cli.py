@@ -30,6 +30,8 @@ def main(argv=None):
         q=common(subs.add_parser(name))
         if name=="check":
             q.add_argument("--repair",action="store_true")
+        if name in ("check","repair","init"):
+            q.add_argument("--fix-selections",action="store_true",help="Explicitly replace unavailable selections with backed-up valid alternatives")
     for name in ("paths","version"):
         common(subs.add_parser(name))
     q=common(subs.add_parser("env"))
@@ -59,7 +61,7 @@ def main(argv=None):
             code=result["exit_code"]
         elif a.command in ("check","init","repair","status"):
             result=check(repair=a.command in ("init","repair") or getattr(a,"repair",False),
-                         offline=a.offline,dry_run=a.dry_run)
+                         offline=a.offline,dry_run=a.dry_run,fix_selections=getattr(a,"fix_selections",False))
             code=result["exit_code"]
         elif a.command=="version":
             result={"version":__version__}
