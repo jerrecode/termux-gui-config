@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 (unreleased)
+
+- Resolve application-specific fonts from config.toml, appearance.toml and fonts.toml, including explicit configuration and the legacy TFSW namespace; retain per-key inheritance and source provenance.
+- Restrict automatically discovered dedicated font files to font selection so they cannot alter palettes or icon packs.
+- Extend disposable installed-package lifecycle acceptance to cover named consumer font precedence, isolation and configuration preservation across install/update/rollback/uninstall.
+
+
 ## 0.1.0 (2026-11-28)
 
 - Extracted canonical palette, icon and filetype resources from historical TFSW.
