@@ -20,7 +20,7 @@ Python applications should install the SDK in their own environment and use reso
 
 ## Go
 
-Use exec.Command("termux-gui-config", "config", "resolve", "--app", "my-app", "--json").Output(), check the error, then json.Unmarshal into the application's typed snapshot. Cache that snapshot in memory.
+A standard-library-only snapshot helper is available in [bindings/go](../bindings/go/README.md). It resolves once per refresh and exposes an in-memory suffix matcher. Alternatively, Use exec.Command("termux-gui-config", "config", "resolve", "--app", "my-app", "--json").Output(), check the error, then json.Unmarshal into the application's typed snapshot. Cache that snapshot in memory.
 
 ## Rust
 

@@ -242,7 +242,7 @@ class IconRegistry:
             for index,entry in enumerate(stream):
                 if index>=1024:
                     break
-                if not entry.name.startswith(".gui-icons-") or not entry.is_dir(follow_symlinks=False):
+                if not entry.name.startswith(".gui-icons-") or not entry.is_dir(follow_symlinks=False) or entry.stat(follow_symlinks=False).st_uid!=os.getuid():
                     continue
                 path=Path(entry.path)
                 marker=path/".owner"
@@ -264,7 +264,8 @@ class IconRegistry:
             return False
         expected={role+".png" for role in bundled()["assets"]}|{"SOURCE.json","LICENSE.txt"}
         try:
-            if {p.name for p in pack.iterdir()}!=expected or not self._owned_default(pack):
+            from itertools import islice
+            if {p.name for p in islice(pack.iterdir(),len(expected)+1)}!=expected or not self._owned_default(pack):
                 return False
             for role in bundled()["assets"]:
                 _checked_asset(role,_read_png(pack/(role+".png")))

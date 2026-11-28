@@ -146,7 +146,9 @@ def _run(paths, mutate, offline, fix_selections=False):
         try:
             detail=action()
             stages[name]={"status":"ok","detail":detail}
-            if name=="icons" and detail.get("default_audit") and detail["default_audit"]["owned_manifest"]:
+            if name=="icons" and not detail["packs"]:
+                stages[name].update(status="error",error="no compatible icon packs",remediation="Run repair to install or recover a compatible pack.")
+            elif name=="icons" and detail.get("default_audit") and detail["default_audit"]["owned_manifest"]:
                 roles=detail["default_audit"]["roles"]
                 if any(v in ("missing","invalid") for v in roles.values()):
                     stages[name].update(status="error",error="owned default icon roles missing or invalid",remediation="Repair missing roles; manually inspect invalid existing files.")
@@ -181,8 +183,6 @@ def _run(paths, mutate, offline, fix_selections=False):
         if registry.root.is_symlink() or not registry.root.is_dir():
             raise ValueError("missing or unsafe icon directory")
         packs=registry.packs()
-        if not packs:
-            raise ValueError("no compatible icon packs")
         audit=registry.audit_default()
         return {"packs":packs,"default_audit":audit,"staging":registry.staging_report()}
     stage("icons",icons)
