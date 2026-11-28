@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "termux-gui-config"
+version = "0.1.0.dev0"
+description = "Shared configuration and resources for Termux GUI applications"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+termux-gui-config = "termux_gui_config.cli:main"
+tgc = "termux_gui_config.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+termux_gui_config = ["defaults/*.toml", "defaults/*.json", "defaults/*.txt"]
