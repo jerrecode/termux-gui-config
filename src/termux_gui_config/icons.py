@@ -44,7 +44,8 @@ def _blob(data):
     return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data, usedforsecurity=False).hexdigest()
 
 def _checked_asset(role, data):
-    if len(data)>256*1024 or _blob(data)!=bundled()["assets"][role]["blob_sha"]:
+    asset=bundled()["assets"][role]
+    if len(data)>256*1024 or _blob(data)!=asset["blob_sha"] or hashlib.sha256(data).hexdigest()!=asset["sha256"]:
         raise ValueError("upstream icon integrity mismatch")
     validate_png(data,256)
     return data

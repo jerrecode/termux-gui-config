@@ -5,6 +5,8 @@ import os
 import stat
 import tempfile
 import struct
+import hashlib
+from importlib.resources import files, as_file
 
 DEFAULT_FONT = "fonts/font.ttf"
 MAX_FONT_BYTES = 32 * 1024 * 1024
@@ -138,7 +140,7 @@ def _copy_font(source, target):
         os.unlink(name)
 
 
-def initialize_fonts(home=None, *, fallback_sources=None):
+def initialize_fonts(home=None, *, fallback_sources=None, bundled_fallback=True):
     """Create the canonical directory/link/config; never replace an existing entry."""
     from .appearance import initialize_dirs, private_directory, publish_new
     root = initialize_dirs(home)
@@ -169,7 +171,7 @@ def initialize_fonts(home=None, *, fallback_sources=None):
     else:
         publish_new(root / "fonts.toml", "schema_version = 1\n[fonts]\ndefault = " + json.dumps(selected) + "\n")
         return font_report(selected,home)
-    if not os.path.lexists(default):
+    if not os.path.lexists(default) and (not explicit or selected==DEFAULT_FONT):
         if fallback_sources is None:
             fallback_sources = (Path("/system/fonts/Roboto-Regular.ttf"), Path("/system/fonts/Roboto.ttf"),
                                 Path("/system/fonts/RobotoFlex-Regular.ttf"), Path("/system/fonts/NotoSans-Regular.ttf"),
@@ -182,6 +184,8 @@ def initialize_fonts(home=None, *, fallback_sources=None):
             except (OSError, ValueError, RuntimeError):
                 continue
             break
+        if not os.path.lexists(default) and bundled_fallback:
+            _install_bundled_font(default)
     publish_new(root / "fonts.toml", "schema_version = 1\n[fonts]\ndefault = " + json.dumps(DEFAULT_FONT) + "\n")
     return font_report(shared_font(home), home)
 
@@ -230,3 +234,20 @@ def discover_fonts(home=None):
         if visited>4096:
             break
     return tuple(sorted(result))
+
+def _install_bundled_font(target):
+    from .appearance import publish_new
+    resources=files("termux_gui_config").joinpath("defaults")
+    manifest=json.loads(resources.joinpath("Roboto-SOURCE.json").read_text())
+    with as_file(resources.joinpath("Roboto-Regular.ttf")) as source:
+        if _font_info(source)!=manifest["size"]:
+            raise ValueError("bundled font size mismatch")
+        digest=hashlib.sha256()
+        with source.open("rb") as stream:
+            for chunk in iter(lambda:stream.read(65536),b""):
+                digest.update(chunk)
+        if digest.hexdigest()!=manifest["sha256"]:
+            raise ValueError("bundled font hash mismatch")
+        if _copy_font(source,target):
+            publish_new(target.parent/"font.ttf.UPSTREAM-LICENSE.txt",resources.joinpath("Roboto-LICENSE.txt").read_text())
+            publish_new(target.parent/"font.ttf.SOURCE.json",json.dumps(manifest,indent=2)+"\n")

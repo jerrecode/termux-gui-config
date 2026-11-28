@@ -1,0 +1,10 @@
+{
+  "upstream": "googlefonts/roboto-2",
+  "revision": "38062f4b4a0be4346d07a928408da21602545e9e",
+  "path": "src/hinted/Roboto-Regular.ttf",
+  "license": "Apache-2.0",
+  "blob_sha": "ddee473e02035bfce6244746d5d2a281616f7ff8",
+  "sha256": "56a45233d29f11b4dfb86d248e921939d115778f87325e7ae8cc108383d6664d",
+  "size": 515100,
+  "asset": "Roboto-Regular.ttf"
+}

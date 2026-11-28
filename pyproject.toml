@@ -18,4 +18,4 @@ tgc = "termux_gui_config.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-termux_gui_config = ["defaults/*.toml", "defaults/*.json", "defaults/*.txt"]
+termux_gui_config = ["defaults/*.toml", "defaults/*.json", "defaults/*.txt", "defaults/*.ttf"]
