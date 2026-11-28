@@ -106,8 +106,10 @@ def bundled_catalog():
 
 def load_catalog(home=None, config_home=None, *, app_id=None, explicit=None):
     from .appearance import gui_root, read_toml
-    home = Path(home or Path.home())
-    config_home = Path(config_home or os.environ.get("XDG_CONFIG_HOME") or home/".config")
+    from .paths import Paths
+    paths=Paths.discover(home)
+    home=paths.home
+    config_home=Path(config_home) if config_home is not None else paths.config
     mapping = dict(bundled_catalog().entries)
     root = gui_root(home)
     if root.is_symlink() or root.parent.is_symlink():

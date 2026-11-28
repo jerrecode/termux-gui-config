@@ -57,7 +57,8 @@ class RobustnessTests(unittest.TestCase):
             app=Path(tmp)/".config/demo"
             app.mkdir(parents=True)
             (app/"filetypes.toml").write_text('[filetypes]\ncustom=["bar"]\n')
-            cat=load_catalog(home=tmp,app_id="demo")
+            with patch.dict("os.environ",{"XDG_CONFIG_HOME":"/unrelated/config"}):
+                cat=load_catalog(home=tmp,app_id="demo")
             self.assertEqual(cat.types("a.jpg"),("unknown",))
             self.assertEqual(cat.types("a.foo"),("unknown",))
             self.assertEqual(cat.types("a.bar"),("custom",))
