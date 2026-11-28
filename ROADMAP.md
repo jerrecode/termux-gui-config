@@ -19,3 +19,5 @@ Verified baseline: d460cfccca6c54c7feef1e74aa0388990b93dcc0, CI 46129931219, 35 
 Verified implementation: 4547f9cfd9ad700d91e09aede2da8586d5152be6, CI 46130461613 (39 Python tests per version, Go 3, Node 2, Rust 2 and C integration; all jobs passed). CLI error-category completion is included in the subsequent revision. No new milestones or tasks authorized.
 
 Physical Android acceptance evidence: revision 021770ff3055875f12dc0e26127604d15ee35fba passed the user-run install, disposable smoke test and live doctor on Android 16 with Python 3.14.10. See [device validation](docs/DEVICE-VALIDATION.md) for exact coverage and remaining existing acceptance criteria. No scope expansion.
+
+Additional physical evidence: live offline repair and generic app snapshot resolution passed without diagnostics. The disposable lifecycle acceptance harness covers the remaining already-planned resource preservation and lifecycle checks; actual execution evidence is pending.

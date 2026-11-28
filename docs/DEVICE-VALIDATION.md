@@ -57,3 +57,16 @@ The first attempt at revision ebeeb077 failed at os.link, which is absent on thi
 Optional build and tomlkit modules were absent; pip, setuptools, wheel and termuxgui were present. Native arbitrary font-file selection is not established, so the reported native effective font remains system.
 
 The disposable harness and live installation are verified on Android. Airplane-mode execution, explicit custom-resource and terminal-font preservation checks, fresh Bash startup, full consumer GUI rendering/filter acceptance, and managed update/rollback/uninstall on the physical device have not yet been demonstrated by the supplied transcript. Linux lifecycle and integration tests remain separate evidence.
+
+
+### Additional physical-device evidence
+
+The user subsequently ran the live `check --repair --json --offline` contract successfully (exit 0, all seven stages OK), and `config resolve --app APPLICATION_ID --json` returned a version-1 snapshot with no diagnostics, nine-palette infrastructure, 36 semantic colors, 13 filetype categories and shared FiraCode font provenance. This confirms the generic application-resolution contract on Android; it is not evidence of an actual consumer rendering session or airplane mode.
+
+For the remaining existing custom-resource, fresh Bash and lifecycle criteria, run:
+
+~~~bash
+bash scripts/device-lifecycle-acceptance.sh
+~~~
+
+The script copies source code into a private temporary directory, uses a separate HOME and offline installation, and performs install, update, rollback and uninstall on that disposable installation. It does not uninstall or modify the live manager. It requires the already installed pip/setuptools/wheel build dependencies. It tests valid custom palette and icon selection, terminal font and configuration preservation, fresh Bash startup and shared-resource preservation across lifecycle operations. Physical airplane mode and consumer GUI rendering remain separate checks.
