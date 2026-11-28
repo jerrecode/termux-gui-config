@@ -30,6 +30,8 @@ bash uninstall.sh
 
 Update fast-forwards the source checkout only when clean; offline update uses the local source. Rollback switches to the previous managed software release. Uninstall removes owned launchers, releases and the exact managed shell block, not the shared GUI resources. pip-installed copies must be removed using pip.
 
+Use `bash install.sh --install-dependencies` to authorize installing missing Python/pip packages on Termux. Use `termux-gui-config doctor --json` for capability and resource diagnostics.
+
 ## Shared namespace
 
 ~~~text
@@ -101,4 +103,4 @@ bash scripts/test.sh
 bash build.sh
 ~~~
 
-CI builds and installs wheels before running regression tests. See [TFSW integration](docs/TERMUX-FSWIDGETS-INTEGRATION.md), [Android acceptance](docs/DEVICE-VALIDATION.md) and [milestones](ROADMAP.md). The project is still under development. Actual Android acceptance, expanded diagnostics, interrupted-operation recovery and optional language bindings remain incomplete. Project-wide source license awaits owner selection; the included Material and Roboto assets have their separate Apache-2.0 licenses.
+CI builds and installs wheels before running regression tests. See [configuration](docs/CONFIGURATION.md), [generic integration](docs/APPLICATION-INTEGRATION.md), [TFSW integration](docs/TERMUX-FSWIDGETS-INTEGRATION.md), [Android acceptance](docs/DEVICE-VALIDATION.md) and [milestones](ROADMAP.md). The project is still under development. Actual Android acceptance, expanded diagnostics, interrupted-operation recovery and optional language bindings remain incomplete. Project-wide source license awaits owner selection; the included Material and Roboto assets have their separate Apache-2.0 licenses.

@@ -53,7 +53,11 @@ def main(argv=None):
     a=p.parse_args(argv)
     code=0
     try:
-        if a.command in ("check","init","repair","doctor","status"):
+        if a.command=="doctor":
+            from .diagnostics import doctor
+            result=doctor(offline=a.offline)
+            code=result["exit_code"]
+        elif a.command in ("check","init","repair","status"):
             result=check(repair=a.command in ("init","repair") or getattr(a,"repair",False),
                          offline=a.offline,dry_run=a.dry_run)
             code=result["exit_code"]

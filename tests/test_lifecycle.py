@@ -16,6 +16,7 @@ class LifecycleTests(unittest.TestCase):
             source=tmp/"source"
             source.mkdir()
             shutil.copytree(ROOT/"src",source/"src")
+            shutil.copytree(ROOT/"scripts",source/"scripts")
             for name in ("pyproject.toml","README.md","install.sh","update.sh","uninstall.sh"):
                 shutil.copy2(ROOT/name,source/name)
             home=tmp/"home"
