@@ -13,7 +13,8 @@ BLOCK=BEGIN+'\nif [ -r "${XDG_CONFIG_HOME:-$HOME/.config}/termux-gui-config/env.
 LIMIT=1024*1024
 
 def shell_exports(paths):
-    return "\n".join("export "+k+"="+shlex.quote(v) for k,v in paths.exports().items())+"\n"
+    bin_dir=shlex.quote(str(paths.home/".local/bin"))
+    return "\n".join("export "+k+"="+shlex.quote(v) for k,v in paths.exports().items())+"\n"+'case ":$PATH:" in *:'+bin_dir+':*) ;; *) export PATH='+bin_dir+':"$PATH" ;; esac\n'
 
 def _read_owned(path):
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)

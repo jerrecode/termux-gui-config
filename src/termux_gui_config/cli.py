@@ -62,7 +62,8 @@ def main(argv=None):
         elif a.command in ("paths","env"):
             result=Paths.discover().exports()
             if getattr(a,"shell",None):
-                print("\n".join("export "+k+"="+shlex.quote(v) for k,v in result.items()))
+                from .environment import shell_exports
+                print(shell_exports(Paths.discover()),end="")
                 return 0
         elif a.command=="config":
             result=resolve(a.app,config=a.config).as_dict()

@@ -1,13 +1,13 @@
-# Milestones
+# Milestones and current status
 
-- M0: source and assets extracted; package metadata and CLI added; installed-wheel acceptance pending.
-- M1: initial read-only resolver and provenance; additional schema and inheritance tests pending.
-- M2: extracted palette, icon, font and catalogue registries; API refinement pending.
-- M3: initial locked check/repair coordinator; advanced migration and failure recovery pending.
-- M4: historical pinned bundled icon assets and verifier; font acquisition and manifest improvements pending.
-- M5: shell and lifecycle implementation pending.
-- M6: JSON and Python interfaces initial; consumer smoke tests pending.
-- M7: real Android acceptance pending.
-- M8: release validation pending.
+- M0: initial acceptance passed on Linux (wheel/sdist built, wheel installed, CLI and regression tests ran on Python 3.11 and 3.13).
+- M1: initial resolver with per-key provenance and generic app IDs tested; general schema and error model expansion outstanding.
+- M2: all four resource families implemented; expanded CLI and public namespaces submitted for regression testing.
+- M3: locked conservative bootstrap and legacy Material migration tested; interrupted-stage recovery and explicit invalid-selection policy need further tests.
+- M4: verified bundled icon and Roboto fallback tested (18 tests on each Python version at 4e0da88); download failure, recovery and provenance edge cases outstanding.
+- M5: shell integration tested; managed lifecycle end-to-end test added, acceptance pending.
+- M6: Python and JSON interface and TFSW guide implemented; non-Python bindings and consumer end-to-end smoke tests pending.
+- M7: Android acceptance procedure documented, not executed.
+- M8: release hardening, schemas, measurements and complete documentation pending.
 
-No milestone is marked accepted until its tests have actually run.
+Earlier CI run 46128736365 passed 14 tests on each version. Run 46128979474 passed 18 on each. These results apply only to the corresponding commits, not to untested subsequent changes.

@@ -1,43 +1,104 @@
 # Termux GUI Config
 
-Independent owner of `~/.termux/gui/` for Termux GUI applications. Python 3.11+; no GUI binding required. Initial development version, not a validated release.
+Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Initial development version 0.1.0.dev0, not an Android-validated release.
 
-## Installation (development)
+## Install and activate
 
-Clone the repository, then from its root:
+In Termux:
 
-```sh
-python -m pip install --user .
+~~~bash
+pkg install git python
+git clone https://github.com/jerrecode/termux-gui-config.git
+cd termux-gui-config
+bash install.sh
+. ./activate.sh
 termux-gui-config check --repair --json --offline
-```
+~~~
 
-Use a virtual environment if user installation is unavailable. Linux and Termux package prerequisites differ. The initial package has no runtime third-party dependencies.
+The managed installer stages a wheel in XDG_DATA_HOME (default ~/.local/share), smoke-tests it, initializes shared resources, and publishes launchers in ~/.local/bin. It adds a managed Bash source block unless --no-shell-integration is passed. Activation exports the canonical paths and adds ~/.local/bin to PATH. A child installer cannot modify its parent's environment.
 
-## Interface
+Offline source installation requires pip, setuptools and wheel already installed; use bash install.sh --offline. Build isolation otherwise obtains build dependencies. To import the SDK from an application's Python environment, install the wheel in that environment separately.
 
-```sh
+~~~bash
+python -m pip install build
+bash build.sh
+python -m pip install dist/*.whl
+bash update.sh
+termux-gui-config rollback
+bash uninstall.sh
+~~~
+
+Update fast-forwards the source checkout only when clean; offline update uses the local source. Rollback switches to the previous managed software release. Uninstall removes owned launchers, releases and the exact managed shell block, not the shared GUI resources. pip-installed copies must be removed using pip.
+
+## Shared namespace
+
+~~~text
+~/.termux/gui/
+  appearance.toml
+  fonts.toml
+  filetypes.toml
+  palettes/*.toml
+  icons/<pack>/*.png
+  fonts -> ../fonts
+~/.termux/fonts/
+$XDG_CONFIG_HOME/termux-gui-config/env.sh
+$XDG_CONFIG_HOME/<application-id>/{config,appearance,filetypes}.toml
+~~~
+
+The ordinary Termux terminal configuration is independent. A local terminal font may seed a copy but is never modified. App overrides inherit omitted shared settings. The TFSW legacy directory ~/.config/tfsw and old material-tfsw pack name remain supported.
+
+## Commands
+
+~~~bash
 termux-gui-config check
 termux-gui-config check --repair --json
 termux-gui-config check --repair --json --offline
 termux-gui-config config resolve --app termux-fswidgets --json
+termux-gui-config config get appearance.palette
 termux-gui-config palettes list
+termux-gui-config palettes validate oled-blue --contrast
+termux-gui-config palettes select oled-cyan
+termux-gui-config icons list
+termux-gui-config icons resolve directory --json
+termux-gui-config fonts list
+termux-gui-config fonts select system
 termux-gui-config filetypes classify example.tar.gz
+termux-gui-config filetypes match clip.mp4 --type media
 termux-gui-config env --shell bash
-```
+~~~
 
-Check is read-only; repair creates missing resources, does not overwrite existing palettes or terminal files and reports conflicts. The default Material assets are bundled and verified, so bootstrap does not need network access. Font initialization uses local fonts only at this checkpoint; missing fonts yield a partial result. Native Android text rendering support is not inferred from a font file.
+Check is read-only. Repair fills missing infrastructure and reports conflicts rather than overwriting existing user resources. Explicit select commands validate the selected resource and back up modified configuration. Add --dry-run to mutating resource commands to avoid writes. Invalid explicit selections are preserved by default; use the relevant select command to correct them.
 
-```python
+JSON check reports have schema version 1, an ok flag, stages and exit_code. Codes currently used: 0 success, 1 check inconsistency, 2 invalid input/config, 5 lifecycle failure, 7 partial repair, 130 interrupt.
+
+## Python SDK
+
+~~~python
 from termux_gui_config import resolve, initialize
-snapshot = resolve(app_id="termux-fswidgets")
-print(snapshot.palette, snapshot.icon_pack, snapshot.font)
-print(snapshot.filetypes.types("clip.mp4"))
-```
+from termux_gui_config.resources import palettes, icons, fonts, filetypes
 
-The SDK reads packaged defaults, legacy shared icon selection, shared configuration and application-specific configuration in that order; explicit overrides win. The filetype resolver is application-independent and supports independent compiled filters.
+settings = resolve(app_id="termux-fswidgets")
+print(settings.palette, settings.icon_pack, settings.font)
+print(settings.requested, settings.provenance)
+colors = palettes.load("oled-blue")
+png = icons.resolve("directory")
+font_path = fonts.resolve()
+catalogue = filetypes.load(app_id="termux-vidsem")
+visibility = catalogue.compile(types=("image", "video"))
+selection = catalogue.compile(suffixes=("json",))
+~~~
 
-JSON check reports have schema version 1, an ok flag, stages and exit_code. Current codes: 0 success, 1 check inconsistency, 2 invalid input/config, 7 partial repair, 130 interrupt.
+Font paths can be used by renderers that actually support loading custom fonts; arbitrary native Android widget font selection is not established. The reserved system palette falls back to graphite, not Android dynamic colors. Filename classifications are based on extensions, not verified MIME/content type.
 
-## Status
+## Resources, offline behavior and security
 
-Initial implementation only. See [ROADMAP.md](ROADMAP.md) and [source provenance](docs/SOURCE-PROVENANCE.md). No actual Android acceptance or installed-wheel test has yet been recorded. Lifecycle scripts, full resource management commands, font fallback acquisition, and broader validation remain in progress. Project-wide license pending owner selection; Material assets retain Apache-2.0.
+The nine historical palettes and eleven Material PNG mappings are bundled. A pinned static Roboto Regular fallback is included with SHA-256 and upstream license; local sources take priority. Normal bootstrap deliberately prefers bundled verified icon assets to networking. Explicit icon default installation can attempt pinned downloads. Existing custom packs and palettes are preserved. See [source provenance](docs/SOURCE-PROVENANCE.md) and [security limitations](docs/SECURITY.md).
+
+## Development and integration
+
+~~~bash
+bash scripts/test.sh
+bash build.sh
+~~~
+
+CI builds and installs wheels before running regression tests. See [TFSW integration](docs/TERMUX-FSWIDGETS-INTEGRATION.md), [Android acceptance](docs/DEVICE-VALIDATION.md) and [milestones](ROADMAP.md). The project is still under development. Actual Android acceptance, expanded diagnostics, interrupted-operation recovery and optional language bindings remain incomplete. Project-wide source license awaits owner selection; the included Material and Roboto assets have their separate Apache-2.0 licenses.
