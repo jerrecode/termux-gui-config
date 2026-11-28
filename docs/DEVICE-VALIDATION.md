@@ -98,3 +98,15 @@ Core physical installation, resource preservation and lifecycle acceptance are n
 ### Production update acceptance
 
 User-supplied terminal output confirms successful production update at source revision `0aea703163b97b34ace4763962665de7a7a3b813`, including live repair, new release activation, previous release retention, both launchers present, integrity verification of 36 files in each release, no pending transaction and doctor exit 0. These results apply to the tested development implementation carried into 0.1.0; the version-only release metadata change is validated separately by CI.
+
+### Installed TFSW integration evidence: 2026-11-28
+
+User-supplied physical Termux output at TFSW revision `dbbff5adb4f3a387f02beeb5c0cb47cc8c755ec6` with the exact released SDK revision `4763b07919be8a547e782a1982017b2b2d5f570c`, Python 3.14.10, termuxgui 0.1.6, native plugin protocol 7:
+
+- All seven SDK repair stages passed, exit 0; SDK version 0.1.0, no integration diagnostics.
+- Nine palettes, eleven verified icon roles and thirteen filename categories were reported. OLED blue and Material Design resolved. The FiraCode Bold file was available; native rendering correctly reported system font.
+- GUI handshake passed. Picker accepted file selections at earlier consumer revisions with the same SDK pin; the latest native geometry probe returned a cancelled result.
+- Actual portrait layout at density 2.625: content 1012 x 2193 px, browser 1012 x 1650 px (75.2% height), header/path/navigation/footer each 126 px. This verifies the corrected consumer geometry in the measured portrait state, not rotation or visual color/font fidelity.
+- Installed consumer suite: 195 executed, 194 passed, one error in test_hardlink_fallback because Android Python lacks os.link. Native layout, session, filter and shared-config tests passed. The error is in consumer copy-publication coverage, not the SDK's already-verified Android publication implementation.
+
+Native visual and interactive filter acceptance, fully disconnected airplane mode, and the full consumer release gate remain open. No device verification of this development font-override correction has yet been performed.

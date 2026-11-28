@@ -1,6 +1,6 @@
 # Termux GUI Config
 
-Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Version 0.1.0. First release: managed installation, core acceptance and full disposable software lifecycle verified on Android 16/aarch64 with Python 3.14.10. See the release notes for remaining validation limitations.
+Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Development version 0.1.1.dev0 (last published release 0.1.0). First release: managed installation, core acceptance and full disposable software lifecycle verified on Android 16/aarch64 with Python 3.14.10. See the release notes for remaining validation limitations.
 
 ## Install and activate
 
@@ -44,7 +44,7 @@ Use `bash install.sh --install-dependencies` to authorize installing missing Pyt
   fonts -> ../fonts
 ~/.termux/fonts/
 $XDG_CONFIG_HOME/termux-gui-config/env.sh
-$XDG_CONFIG_HOME/<application-id>/{config,appearance,filetypes}.toml
+$XDG_CONFIG_HOME/<application-id>/{config,appearance,fonts,filetypes}.toml
 ~~~
 
 The ordinary Termux terminal configuration is independent. A local terminal font may seed a copy but is never modified. App overrides inherit omitted shared settings. The TFSW legacy directory ~/.config/tfsw and old material-tfsw pack name remain supported.
