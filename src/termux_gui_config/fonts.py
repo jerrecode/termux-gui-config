@@ -193,6 +193,9 @@ def initialize_fonts(home=None, *, fallback_sources=None, bundled_fallback=True)
             break
         if not os.path.lexists(default) and bundled_fallback:
             _install_bundled_font(default)
+        # Local seed bytes may equal the pinned bundled font. Publish matching
+        # provenance during this initialization, not during the next repair.
+        _recover_bundled_metadata(default)
     from .bootstrap import edit_selection
     edit_selection(cfg,"fonts",{"default":DEFAULT_FONT})
     return font_report(shared_font(home), home)

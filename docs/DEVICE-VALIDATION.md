@@ -70,3 +70,7 @@ bash scripts/device-lifecycle-acceptance.sh
 ~~~
 
 The script copies source code into a private temporary directory, uses a separate HOME and offline installation, and performs install, update, rollback and uninstall on that disposable installation. It does not uninstall or modify the live manager. It requires the already installed pip/setuptools/wheel build dependencies. It tests valid custom palette and icon selection, terminal font and configuration preservation, fresh Bash startup and shared-resource preservation across lifecycle operations. Physical airplane mode and consumer GUI rendering remain separate checks.
+
+### Follow-up result
+
+Both named consumers (termux-fswidgets and termux-vidsem) resolved the same shared snapshot with empty diagnostics on the physical device. The first disposable lifecycle attempt failed its strict resource-preservation assertion; the same failure occurred on all three Linux Python versions in CI 46131743974. Root cause identified in font initialization: when a local terminal seed equals the pinned Roboto bytes, the first copy did not create the matching provenance sidecars until the next repair. The correction publishes them during the initial copy and retains the full preservation assertion, now with added/removed/changed file diagnostics. This must pass before recording lifecycle acceptance. The latest live offline repair and TFSW resolution passed; airplane-mode status was not independently supplied.

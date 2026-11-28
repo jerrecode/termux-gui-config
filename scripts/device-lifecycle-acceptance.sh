@@ -49,6 +49,12 @@ def resources():
 def require(value, message):
     if not value:
         raise RuntimeError(message)
+def require_resources(before,action):
+    after=resources()
+    delta={"added":sorted(after.keys()-before.keys()),
+           "removed":sorted(before.keys()-after.keys()),
+           "changed":sorted(k for k in before.keys()&after.keys() if before[k]!=after[k])}
+    require(after==before,action+" modified resources: "+json.dumps(delta))
 terminal={name:digest(termux/name) for name in ("font.ttf","colors.properties","termux.properties")}
 print("Testing isolated managed installation...",file=sys.stderr,flush=True)
 first=invoke("bash",source/"install.sh","--offline")
@@ -70,7 +76,7 @@ snapshot=invoke(exe,"config","resolve","--app","termux-fswidgets","--json")
 require(snapshot["palette"]=="acceptance-custom" and snapshot["icon_pack"]=="acceptance-custom","custom selection changed")
 require(snapshot["colors"]["accent_primary"]=="#4288EE","custom color not resolved")
 require(not snapshot["diagnostics"],"unexpected resolver diagnostics")
-require(resources()==before,"repair modified resources")
+require_resources(before,"repair")
 # Start a new Bash process without inheriting any of the generated exports.
 out=subprocess.check_output(["bash","--noprofile","--rcfile",str(home/".bashrc"),"-ic",
     'printf "%s\\n" "$TERMUX_GUI_HOME"; command -v termux-gui-config'],text=True,stderr=subprocess.PIPE)
@@ -81,11 +87,11 @@ require(second["release"]!=first["release"],"update did not stage new release")
 require(invoke(exe,"doctor","--json")["installation"]["current"]["integrity"]["ok"],"updated release integrity failed")
 require(invoke(exe,"rollback","--json")["active"]==first["release"],"rollback did not restore first release")
 require(invoke(exe,"doctor","--json")["ok"],"rollback doctor failed")
-require(resources()==before,"update or rollback modified resources")
+require_resources(before,"update or rollback")
 print("Testing isolated uninstall...",file=sys.stderr,flush=True)
 invoke(exe,"uninstall","--json")
 require(not exe.exists() and not (home/".local/bin/tgc").exists(),"launchers survived uninstall")
-require(resources()==before,"uninstall modified shared resources")
+require_resources(before,"uninstall")
 require((gui/"fonts").is_symlink() and os.readlink(gui/"fonts")=="../fonts","font alias was modified")
 require(all(digest(termux/name)==value for name,value in terminal.items()),"terminal files changed")
 require((home/".bashrc").read_text()=="# preserve existing shell content\n","uninstall modified unrelated Bash configuration")
