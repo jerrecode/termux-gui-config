@@ -71,7 +71,7 @@ termux-gui-config env --shell bash
 
 Check is read-only. Repair fills missing infrastructure and reports conflicts rather than overwriting existing user resources. Explicit select commands validate the selected resource and back up modified configuration. Add --dry-run to mutating resource commands to avoid writes. Invalid explicit selections are preserved by default; use the relevant select command or check --repair --fix-selections to correct them with backups. See [initialization and recovery](docs/INITIALIZATION.md).
 
-JSON check reports have schema version 1, an ok flag, stages and exit_code. Codes currently used: 0 success, 1 check inconsistency, 2 invalid input/config, 5 lifecycle failure, 7 partial repair, 130 interrupt.
+JSON check reports have schema version 1, an ok flag, stages and exit_code. Exit codes: 0 success, 1 check inconsistency, 2 invalid input/config, 3 unsupported operation/capability, 4 acquisition or verification failure, 5 filesystem/installation failure, 6 missing dependency, 7 partial repair, 130 interrupt. A repair with multiple independent resource failures returns 7 and reports per-stage diagnostics.
 
 ## Python SDK
 

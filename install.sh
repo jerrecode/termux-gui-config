@@ -8,7 +8,7 @@ offline=false
 for arg in "$@"; do
     case "$arg" in
         --install-dependencies) mode="--install-dependencies" ;;
-        --no-install-dependencies) ;;
+        --no-install-dependencies) mode="" ;;
         --offline) offline=true; args+=("$arg") ;;
         --dry-run) dry_run=true; args+=("$arg") ;;
         *) args+=("$arg") ;;

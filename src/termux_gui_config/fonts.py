@@ -7,6 +7,7 @@ import tempfile
 import struct
 import hashlib
 from importlib.resources import files, as_file
+from .errors import AcquisitionError
 
 DEFAULT_FONT = "fonts/font.ttf"
 MAX_FONT_BYTES = 32 * 1024 * 1024
@@ -246,13 +247,13 @@ def _install_bundled_font(target):
     manifest=json.loads(resources.joinpath("Roboto-SOURCE.json").read_text())
     with as_file(resources.joinpath("Roboto-Regular.ttf")) as source:
         if _font_info(source)!=manifest["size"]:
-            raise ValueError("bundled font size mismatch")
+            raise AcquisitionError("bundled font size mismatch")
         digest=hashlib.sha256()
         with source.open("rb") as stream:
             for chunk in iter(lambda:stream.read(65536),b""):
                 digest.update(chunk)
         if digest.hexdigest()!=manifest["sha256"]:
-            raise ValueError("bundled font hash mismatch")
+            raise AcquisitionError("bundled font hash mismatch")
         _copy_font(source,target)
         _recover_bundled_metadata(target)
 

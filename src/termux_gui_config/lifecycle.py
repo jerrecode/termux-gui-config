@@ -19,12 +19,15 @@ import uuid
 from .appearance import private_directory, publish_new, sync_directory
 from .environment import bash_integration
 from .paths import Paths
+from .errors import AcquisitionError, DependencyError, error_code
 
 MARK="termux-gui-config managed installation v1\n"
 NAMES=("termux-gui-config","tgc")
 ENTRY="import sys; sys.path.insert(0,sys.argv.pop(1)); from termux_gui_config.cli import main; raise SystemExit(main())"
 
 def _run(args,**kw):
+    if shutil.which(str(args[0])) is None:
+        raise DependencyError("required executable unavailable: "+str(args[0]))
     subprocess.run([str(x) for x in args],check=True,stdout=sys.stderr,**kw)
 
 def _owned_dir(path):
@@ -292,6 +295,11 @@ def install(source,*,offline=False,no_shell=False,dry_run=False):
         raise ValueError("source checkout must contain pyproject.toml")
     if dry_run:
         return {"dry_run":True,"source":str(source),"destination":str(_store(paths))},0
+    import importlib.util
+    if importlib.util.find_spec("pip") is None:
+        raise DependencyError("pip required for managed installation")
+    if offline and any(importlib.util.find_spec(n) is None for n in ("setuptools","wheel")):
+        raise DependencyError("offline installation requires setuptools and wheel")
     with _locked(paths) as base:
         _verify_launchers(paths,base)
         old=_target(base,"current")
@@ -313,7 +321,7 @@ def install(source,*,offline=False,no_shell=False,dry_run=False):
             _smoke(release)
             integrity=_verify_record(release)
             if not integrity["ok"]:
-                raise ValueError("staged wheel integrity: "+integrity["error"])
+                raise AcquisitionError("staged wheel integrity: "+integrity["error"])
             report=_bootstrap(release,offline)
             if not report["ok"]:
                 return {"installation":"not activated","resources":report},7
@@ -346,7 +354,7 @@ def rollback(*,dry_run=False):
         _smoke(previous)
         integrity=_verify_record(previous)
         if not integrity["ok"]:
-            raise ValueError("previous wheel integrity: "+integrity["error"])
+            raise AcquisitionError("previous wheel integrity: "+integrity["error"])
         _transition(base,previous,current)
         return {"active":str(previous)},0
 
@@ -366,6 +374,8 @@ def update(source=None,*,offline=False,no_shell=False,dry_run=False):
         source=json.loads(metadata.read_text())["source"]
     source=Path(source).resolve(strict=True)
     if not offline and not dry_run:
+        if shutil.which("git") is None:
+            raise DependencyError("git required for online update")
         status=subprocess.check_output(["git","-C",str(source),"status","--porcelain"],text=True)
         if status.strip():
             raise ValueError("source has local changes; commit or preserve them first")
@@ -422,7 +432,8 @@ def main(argv=None):
             result,code=uninstall(dry_run=a.dry_run,remove_shell=not a.no_shell_integration)
     except (OSError,ValueError,RuntimeError,subprocess.CalledProcessError) as exc:
         print(str(exc),file=sys.stderr)
-        result,code={"ok":False,"error":str(exc)},5
+        code=error_code(exc,lifecycle=True)
+        result={"schema_version":1,"ok":False,"error":str(exc),"exit_code":code}
     except KeyboardInterrupt:
         return 130
     print(json.dumps(result,indent=None if a.json else 2))

@@ -16,6 +16,7 @@ from .filetypes import install_filetypes, load_catalog
 from .paths import Paths
 from .environment import environment
 from .resolution import schema
+from .errors import error_code
 
 def _entry(path):
     return os.path.lexists(path)
@@ -153,7 +154,7 @@ def _run(paths, mutate, offline, fix_selections=False):
                 if any(v in ("missing","invalid") for v in roles.values()):
                     stages[name].update(status="error",error="owned default icon roles missing or invalid",remediation="Repair missing roles; manually inspect invalid existing files.")
         except (OSError,ValueError,RuntimeError) as exc:
-            stages[name]={"status":"error","error":str(exc),"remediation":"Inspect the named resource; existing entries are preserved."}
+            stages[name]={"status":"error","error":str(exc),"error_code":error_code(exc),"remediation":"Inspect the named resource; existing entries are preserved."}
     def dirs():
         for p in (root.parent,root):
             if mutate:
@@ -292,7 +293,7 @@ def check(*,home=None,repair=False,offline=False,dry_run=False,fix_selections=Fa
         with _lock(paths):
             return _run(paths,True,offline,fix_selections)
     except (OSError,ValueError,RuntimeError) as exc:
-        return _report({"lock":{"status":"error","error":str(exc)}},True,offline)
+        return _report({"lock":{"status":"error","error":str(exc),"error_code":error_code(exc)}},True,offline)
 
 def initialize(*,home=None,offline=False,dry_run=False,fix_selections=False):
     return check(home=home,repair=True,offline=offline,dry_run=dry_run,fix_selections=fix_selections)

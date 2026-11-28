@@ -13,6 +13,7 @@ import urllib.request
 import zlib
 
 from .verification import validate_png, ThumbnailError
+from .errors import AcquisitionError
 from .filetypes import bundled_catalog
 
 from .appearance import (DEFAULT_PACK as PACK, LEGACY_PACK, NAME, gui_root,
@@ -47,7 +48,7 @@ def _blob(data):
 def _checked_asset(role, data):
     asset=bundled()["assets"][role]
     if len(data)>256*1024 or _blob(data)!=asset["blob_sha"] or hashlib.sha256(data).hexdigest()!=asset["sha256"]:
-        raise ValueError("upstream icon integrity mismatch")
+        raise AcquisitionError("upstream icon integrity mismatch")
     validate_png(data,256)
     return data
 

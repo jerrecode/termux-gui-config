@@ -10,6 +10,7 @@ from .icons import IconRegistry
 from .fonts import font_report, discover_fonts, resolve_font
 from .filetypes import load_catalog
 from .bootstrap import select_resource, install_defaults
+from .errors import error_code
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
@@ -135,8 +136,8 @@ def main(argv=None):
                 result=dict(cat.entries)
     except (OSError,ValueError,RuntimeError,KeyError) as exc:
         print(str(exc),file=sys.stderr)
-        result={"schema_version":1,"ok":False,"error":str(exc)}
-        code=2
+        code=error_code(exc)
+        result={"schema_version":1,"ok":False,"error":str(exc),"exit_code":code}
     except KeyboardInterrupt:
         return 130
     print(json.dumps(result,indent=None if a.json else 2,ensure_ascii=False))
