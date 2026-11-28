@@ -14,6 +14,7 @@ from .fonts import initialize_fonts, shared_font, font_report, discover_fonts
 from .icons import IconRegistry
 from .filetypes import install_filetypes, load_catalog
 from .paths import Paths
+from .environment import environment
 from .resolution import schema
 
 def _entry(path):
@@ -160,6 +161,7 @@ def _run(paths, mutate, offline):
         _missing(root/"filetypes.toml")
         return list(dict(load_catalog(home,paths.config).entries))
     stage("filetypes",filetypes)
+    stage("environment",lambda: environment(paths,mutate=mutate))
     return _report(stages,mutate,offline)
 
 def _report(stages,mutate,offline):
