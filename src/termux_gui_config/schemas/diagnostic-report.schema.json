@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "mode": {
+      "enum": [
+        "check",
+        "repair"
+      ]
+    },
+    "offline": {
+      "type": "boolean"
+    },
+    "stages": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "error"
+            ]
+          }
+        }
+      }
+    },
+    "exit_code": {
+      "enum": [
+        0,
+        1,
+        7
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "ok",
+    "mode",
+    "offline",
+    "stages",
+    "exit_code"
+  ]
+}

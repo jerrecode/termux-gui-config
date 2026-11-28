@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "appearance": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "type": "string"
+        },
+        "icon_pack": {
+          "type": "string"
+        },
+        "font": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

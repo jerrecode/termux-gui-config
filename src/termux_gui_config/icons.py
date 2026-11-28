@@ -184,6 +184,8 @@ class IconRegistry:
         # Preserve existing configuration, including unknown/future schemas.
         # This is a shared location; uninstall intentionally never removes it.
         initialize_dirs(self.home)
+        from .appearance import private_directory
+        private_directory(self.root)
         choices=self.packs()
         migrate=PACK in choices and not (self.root/PACK).exists()
         if not choices or migrate or (force_default and PACK not in choices):

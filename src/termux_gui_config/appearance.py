@@ -39,7 +39,7 @@ def private_directory(path):
 
 def initialize_dirs(home=None):
     root=gui_root(home)
-    for d in (root.parent,root,root/"icons",root/"palettes"):
+    for d in (root.parent,root):
         private_directory(d)
     return root
 
@@ -140,6 +140,7 @@ def palette_names(home=None):
 
 def install_palettes(home=None):
     root=initialize_dirs(home)
+    private_directory(root/"palettes")
     for name,colors in bundled_palettes().items():
         text='schema_version = 1\n[colors]\n'+"".join(k+" = "+json.dumps(v)+"\n" for k,v in colors.items())
         publish_new(root/"palettes"/(name+".toml"),text)

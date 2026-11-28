@@ -158,9 +158,10 @@ def initialize_fonts(home=None, *, fallback_sources=None, bundled_fallback=True)
     cfg=root/"fonts.toml"
     from .appearance import read_toml
     explicit=os.path.lexists(cfg) and "default" in read_toml(cfg).get("fonts",{})
-    if not explicit and not os.path.lexists(default):
+    if not explicit and not font_report(DEFAULT_FONT,home)["available"]:
         for candidate in discover_fonts(home):
-            publish_new(cfg, "schema_version = 1\n[fonts]\ndefault = " + json.dumps(candidate) + "\n")
+            from .bootstrap import edit_selection
+            edit_selection(cfg,"fonts",{"default":candidate})
             return font_report(candidate,home)
     if selected=="system":
         return font_report(selected,home)
@@ -186,7 +187,8 @@ def initialize_fonts(home=None, *, fallback_sources=None, bundled_fallback=True)
             break
         if not os.path.lexists(default) and bundled_fallback:
             _install_bundled_font(default)
-    publish_new(root / "fonts.toml", "schema_version = 1\n[fonts]\ndefault = " + json.dumps(DEFAULT_FONT) + "\n")
+    from .bootstrap import edit_selection
+    edit_selection(cfg,"fonts",{"default":DEFAULT_FONT})
     return font_report(shared_font(home), home)
 
 

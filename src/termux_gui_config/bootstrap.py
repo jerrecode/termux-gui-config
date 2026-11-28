@@ -146,9 +146,9 @@ def _run(paths, mutate, offline):
             detail=action()
             stages[name]={"status":"ok","detail":detail}
         except (OSError,ValueError,RuntimeError) as exc:
-            stages[name]={"status":"error","error":str(exc)}
+            stages[name]={"status":"error","error":str(exc),"remediation":"Inspect the named resource; existing entries are preserved."}
     def dirs():
-        for p in (root.parent,root,root/"palettes",root/"icons"):
+        for p in (root.parent,root):
             if mutate:
                 private_directory(p)
             else:
@@ -161,6 +161,8 @@ def _run(paths, mutate, offline):
     def palettes():
         if mutate:
             install_palettes(home)
+        if (root/"palettes").is_symlink() or not (root/"palettes").is_dir():
+            raise ValueError("missing or unsafe palette directory")
         for name in bundled_palettes():
             _missing(root/"palettes"/(name+".toml"))
             palette(name,home)
@@ -171,6 +173,8 @@ def _run(paths, mutate, offline):
         if mutate:
             # Prefer verified bundled bytes; no network is needed for these assets.
             registry.install(download=False)
+        if registry.root.is_symlink() or not registry.root.is_dir():
+            raise ValueError("missing or unsafe icon directory")
         packs=registry.packs()
         if not packs:
             raise ValueError("no compatible icon packs")
