@@ -74,3 +74,23 @@ The script copies source code into a private temporary directory, uses a separat
 ### Follow-up result
 
 Both named consumers (termux-fswidgets and termux-vidsem) resolved the same shared snapshot with empty diagnostics on the physical device. The first disposable lifecycle attempt failed its strict resource-preservation assertion; the same failure occurred on all three Linux Python versions in CI 46131743974. Root cause identified in font initialization: when a local terminal seed equals the pinned Roboto bytes, the first copy did not create the matching provenance sidecars until the next repair. The correction publishes them during the initial copy and retains the full preservation assertion, now with added/removed/changed file diagnostics. This must pass before recording lifecycle acceptance. The latest live offline repair and TFSW resolution passed; airplane-mode status was not independently supplied.
+
+
+### Physical lifecycle acceptance: passed
+
+User-supplied terminal report from Android 16, aarch64, Python 3.14.10 at revision `76192722ba70593aa34ad497e53879b182c4dce4`: `ok=true`, `actual_termux=true`. All ten checks passed:
+
+- Offline managed install
+- Custom palette preservation
+- Custom icon pack preservation
+- Terminal font and settings preservation
+- Fresh Bash startup
+- Offline update
+- Rollback
+- Release integrity
+- Uninstall
+- Shared resource preservation
+
+The previously failing first-copy font provenance scenario is resolved. Linux CI [46131987454](https://github.com/jerrecode/termux-gui-config/actions/runs/46131987454) independently passed 48 Python tests on each of 3.11, 3.13 and 3.14, both device harnesses on each version, Go (3), Rust (2), JavaScript (2) and C integration. The user's production manager was not uninstalled or updated by the disposable harness.
+
+Core physical installation, resource preservation and lifecycle acceptance are now verified. Remaining evidence gaps in the frozen plan: confirmation of airplane mode with Wi-Fi disabled, and actual consumer GUI rendering/visibility and selection-filter behavior. The project-wide license remains an owner decision; no stable release is declared.

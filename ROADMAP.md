@@ -9,9 +9,9 @@ The existing M0–M8 milestone scope is frozen at user request. Complete only th
 | M2 | Four shared resource registries; core acceptance passed. |
 | M3 | Conservative initialization, migration, repair, interrupted recovery; core recovery tests passed. |
 | M4 | Verified resource acquisition, offline fallback, provenance; core tests passed. |
-| M5 | Environment, managed install/update/rollback/uninstall and lifecycle recovery; Linux lifecycle and transaction recovery tests passed. |
-| M6 | Python/Bash/JSON, Go/Rust/JS/C bindings and consumer integration; Python/Bash/JSON/Go/Rust/JS/C integration passed; TFSW subprocess contract passed, full consumer GUI execution not yet demonstrated. |
-| M7 | Real non-root Android acceptance; managed install, disposable harness and live doctor passed on Android 16/aarch64/Python 3.14.10; remaining existing device checks are listed in device validation. |
+| M5 | Environment, managed install/update/rollback/uninstall and lifecycle recovery; Linux lifecycle and transaction recovery tests passed; full disposable lifecycle also passed on Android 16. |
+| M6 | Python/Bash/JSON, Go/Rust/JS/C bindings and consumer integration; Python/Bash/JSON/Go/Rust/JS/C integration passed; TFSW subprocess contract passed, named consumer snapshots resolved on Android; full consumer GUI execution not yet demonstrated. |
+| M7 | Real non-root Android acceptance; managed install, both disposable harnesses, resource preservation, fresh Bash startup, update, rollback, uninstall and live doctor passed on Android 16/aarch64/Python 3.14.10. Disconnected operation confirmation and consumer rendering evidence remain. |
 | M8 | Security hardening, performance measurements, final schemas/documentation and release preparation; portable benchmarks, package integrity checks, development artifacts and docs implemented; stable release remains gated on outstanding M7 checks and owner license selection. |
 
 Verified baseline: d460cfccca6c54c7feef1e74aa0388990b93dcc0, CI 46129931219, 35 Python tests on each of 3.11 and 3.13, three Go tests, package and portable device harness checks passed. Actual Android execution not yet performed.
@@ -20,4 +20,6 @@ Verified implementation: 4547f9cfd9ad700d91e09aede2da8586d5152be6, CI 4613046161
 
 Physical Android acceptance evidence: revision 021770ff3055875f12dc0e26127604d15ee35fba passed the user-run install, disposable smoke test and live doctor on Android 16 with Python 3.14.10. See [device validation](docs/DEVICE-VALIDATION.md) for exact coverage and remaining existing acceptance criteria. No scope expansion.
 
-Additional physical evidence: live offline repair and generic app snapshot resolution passed without diagnostics. The disposable lifecycle acceptance harness covers the remaining already-planned resource preservation and lifecycle checks; actual execution evidence is pending.
+Additional physical evidence: live offline repair and generic app snapshot resolution passed without diagnostics. The disposable lifecycle acceptance harness covers the remaining already-planned resource preservation and lifecycle checks; actual execution passed at 7619272.
+
+Verified physical lifecycle and regression baseline: 76192722ba70593aa34ad497e53879b182c4dce4, CI 46131987454, 48 Python tests per version (3.11/3.13/3.14), both device harnesses, all language integrations passed. User-run Android lifecycle acceptance reports all ten checks passed. No additional scope authorized.
