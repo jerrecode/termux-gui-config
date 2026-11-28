@@ -47,7 +47,8 @@ def edit_selection(path, table, defaults, *, overwrite=False):
     from .environment import _read_owned, _replace
     if not _entry(path):
         text="schema_version = 1\n["+table+"]\n"+"".join(k+" = "+json.dumps(v)+"\n" for k,v in defaults.items())
-        publish_new(path,text)
+        if publish_new(path,text):
+            return True
     data=read_toml(path)
     schema(data)
     current=data.get(table,{})
@@ -178,11 +179,24 @@ def _run(paths, mutate, offline):
         packs=registry.packs()
         if not packs:
             raise ValueError("no compatible icon packs")
-        return packs
+        return {"packs":packs,"default_audit":registry.audit_default()}
     stage("icons",icons)
     def selection():
         if mutate:
-            selected=registry.selected()
+            raw=read_toml(root/"appearance.toml") if _entry(root/"appearance.toml") else {}
+            schema(raw)
+            table=raw.get("appearance",{})
+            if not isinstance(table,dict):
+                raise ValueError("appearance must be a table")
+            choices=registry.packs()
+            selected=table.get("icon_pack")
+            if selected is None:
+                try:
+                    selected=registry.configured()
+                except (OSError,ValueError,RuntimeError):
+                    selected=None
+                if selected not in choices:
+                    selected=choices[0] if choices else "material-design"
             _add_missing(root/"appearance.toml","appearance",{"palette":"oled-blue","icon_pack":selected})
         _missing(root/"appearance.toml")
         raw=read_toml(root/"appearance.toml")

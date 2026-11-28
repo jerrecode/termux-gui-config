@@ -16,7 +16,7 @@ from .verification import validate_png, ThumbnailError
 from .filetypes import bundled_catalog
 
 from .appearance import (DEFAULT_PACK as PACK, LEGACY_PACK, NAME, gui_root,
-                         initialize_dirs, shared_defaults, initialize_selection, normalize_pack, install_palettes)
+                         initialize_dirs, shared_defaults, normalize_pack, publish_bytes, publish_new, sync_directory)
 ALIASES = {
     "directory": ("directory", "folder", "inode-directory"),
     "file": ("file", "unknown", "application-octet-stream", "text-x-generic"),
@@ -128,20 +128,21 @@ class IconRegistry:
         self.legacy_root=self.termux/"icons"
         self.config=self.root.parent/"appearance.toml"
 
-    def _find(self, pack, role):
+    def _bases(self, pack):
         if not isinstance(pack,str) or not NAME.fullmatch(pack):
-            return None
+            return ()
         pack=normalize_pack(pack)
         candidates=[self.root/pack,self.legacy_root/pack]
         if pack==PACK:
             candidates.extend((self.root/LEGACY_PACK,self.legacy_root/LEGACY_PACK))
-        for base in candidates:
-            if any(p.is_symlink() for p in (base,base.parent,base.parent.parent,self.termux)) or not base.is_dir():
-                continue
-            data=self._find_in(base,role)
-            if data is not None:
-                return data
-        return None
+        return tuple(base for base in candidates if base.is_dir() and not any(p.is_symlink() for p in (base,base.parent,base.parent.parent,self.termux)))
+
+    def compatible_base(self,pack):
+        return next((base for base in self._bases(pack) if self._find_in(base,"directory") and self._find_in(base,"file")),None)
+
+    def _find(self,pack,role):
+        base=self.compatible_base(pack)
+        return self._find_in(base,role) if base is not None else None
 
     def _find_in(self,base,role):
         # Prefer the role-specific flat name, followed by common icon-theme aliases.
@@ -168,17 +169,68 @@ class IconRegistry:
                         break
                     if NAME.fullmatch(e.name) and e.is_dir(follow_symlinks=False):
                         names.add(normalize_pack(e.name))
-        return sorted(n for n in names if self._find(n,"directory") and self._find(n,"file"))
+        return sorted(n for n in names if self.compatible_base(n) is not None)
 
     def configured(self):
         return shared_defaults(self.home).get("icon_pack")
 
     def selected(self, override=None):
         preferred=normalize_pack(override or self.configured())
-        if preferred and self._find(preferred,"directory") and self._find(preferred,"file"):
+        if preferred and self.compatible_base(preferred) is not None:
             return preferred
         choices=self.packs()
         return choices[0] if choices else PACK
+
+    def _owned_default(self,target):
+        """Only our pinned upstream metadata authorizes filling missing roles."""
+        try:
+            fd=os.open(target/"SOURCE.json",os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+            with os.fdopen(fd,"rb") as stream:
+                info=os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size>65536 or info.st_uid!=os.getuid():
+                    return False
+                data=json.loads(stream.read(65537))
+            upstream=bundled()
+            return isinstance(data,dict) and all(data.get(k)==upstream[k] for k in ("upstream","revision","license"))
+        except (OSError,ValueError,TypeError):
+            return False
+
+    def audit_default(self):
+        """Compute current provenance from bytes, not historical role labels."""
+        target=self.root/PACK
+        if not target.is_dir() or target.is_symlink() or self.root.is_symlink():
+            return None
+        roles={}
+        for role in bundled()["assets"]:
+            path=target/(role+".png")
+            if not os.path.lexists(path):
+                roles[role]="missing"
+                continue
+            try:
+                data=_read_png(path)
+                try:
+                    _checked_asset(role,data)
+                    roles[role]="verified_upstream"
+                except ValueError:
+                    roles[role]="custom"
+            except (OSError,ValueError):
+                roles[role]="invalid"
+        return {"owned_manifest":self._owned_default(target),"roles":roles}
+
+    def _fill_owned_default(self):
+        target=self.root/PACK
+        audit=self.audit_default()
+        if not audit or not audit["owned_manifest"]:
+            return []
+        recovered=[]
+        for role,status in audit["roles"].items():
+            if status=="missing":
+                data=_checked_asset(role,b64decode(bundled()["assets"][role]["png"],validate=True))
+                if publish_bytes(target/(role+".png"),data):
+                    recovered.append(role)
+        # Historical metadata is an installation record, never an assertion about
+        # subsequently edited user assets. Audit is the current source of truth.
+        return recovered
 
     def install(self, *, download=True, force_default=False):
         # Preserve existing configuration, including unknown/future schemas.
@@ -186,6 +238,7 @@ class IconRegistry:
         initialize_dirs(self.home)
         from .appearance import private_directory
         private_directory(self.root)
+        self._fill_owned_default()
         choices=self.packs()
         migrate=PACK in choices and not (self.root/PACK).exists()
         if not choices or migrate or (force_default and PACK not in choices):
@@ -223,14 +276,24 @@ class IconRegistry:
                 if migrated_custom:
                     metadata["legacy_custom_roles"]=migrated_custom
                     metadata["license_note"]="Upstream license applies only to verified upstream assets. Custom legacy assets retain their original terms and provenance; consult ~/.termux/icons."
+                metadata["provenance_scope"]="Installation-time record; current bytes must be verified separately."
                 (staging/"SOURCE.json").write_text(json.dumps(metadata,indent=2)+"\n")
+                for item in staging.iterdir():
+                    with item.open("rb") as stream:
+                        os.fsync(stream.fileno())
+                sync_directory(staging)
                 # No replacement of existing populated directories.
                 if os.path.lexists(target):
                     raise ValueError("icon pack appeared during installation; retry")
                 staging.rename(target)
+                sync_directory(self.root)
             choices=self.packs()
-        selected=self.selected()
-        return selected
+        choices=self.packs()
+        try:
+            preferred=self.configured()
+        except (OSError,ValueError,RuntimeError):
+            preferred=None
+        return preferred if preferred in choices else (choices[0] if choices else PACK)
 
 class IconRenderer:
     """Session-local bounded cache. Android scales PNGs to requested dp boxes."""

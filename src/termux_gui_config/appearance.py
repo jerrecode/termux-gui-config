@@ -45,17 +45,30 @@ def initialize_dirs(home=None):
 
 def publish_new(path, text):
     """Publish complete text without replacing an existing user file."""
+    return publish_bytes(path,text.encode("utf-8"))
+
+def sync_directory(path):
+    """Persist directory entries on filesystems that support directory fsync."""
+    fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+def publish_bytes(path, data):
+    """Publish complete bytes atomically without clobbering existing entries."""
     path=Path(path)
     fd,tmp=tempfile.mkstemp(prefix=".appearance-",dir=path.parent)
     try:
-        with os.fdopen(fd,"w",encoding="utf-8") as stream:
-            stream.write(text)
+        with os.fdopen(fd,"wb") as stream:
+            stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
         try:
             os.link(tmp,path,follow_symlinks=False)
         except FileExistsError:
             return False
+        sync_directory(path.parent)
         return True
     finally:
         os.unlink(tmp)
@@ -117,7 +130,7 @@ def palette(name=None,home=None):
         raise ValueError("symlink shared palette directory")
     if os.path.lexists(path):
         data=read_toml(path)
-        if data.get("schema_version",1)!=1:
+        if type(data.get("schema_version",1)) is not int or data.get("schema_version",1)!=1:
             raise ValueError("unsupported palette schema")
         return validate_palette(data.get("colors"))
     entries=bundled_palettes()
