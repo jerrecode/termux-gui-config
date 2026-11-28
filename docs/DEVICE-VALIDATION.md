@@ -93,4 +93,8 @@ User-supplied terminal report from Android 16, aarch64, Python 3.14.10 at revisi
 
 The previously failing first-copy font provenance scenario is resolved. Linux CI [46131987454](https://github.com/jerrecode/termux-gui-config/actions/runs/46131987454) independently passed 48 Python tests on each of 3.11, 3.13 and 3.14, both device harnesses on each version, Go (3), Rust (2), JavaScript (2) and C integration. The user's production manager was not uninstalled or updated by the disposable harness.
 
-Core physical installation, resource preservation and lifecycle acceptance are now verified. Remaining evidence gaps in the frozen plan: confirmation of airplane mode with Wi-Fi disabled, and actual consumer GUI rendering/visibility and selection-filter behavior. The project-wide license remains an owner decision; no stable release is declared.
+Core physical installation, resource preservation and lifecycle acceptance are now verified. Remaining evidence gaps in the frozen plan: confirmation of airplane mode with Wi-Fi disabled, and actual consumer GUI rendering/visibility and selection-filter behavior. The project-wide license remains an owner decision. The first release is authorized with these limitations disclosed.
+
+### Production update acceptance
+
+User-supplied terminal output confirms successful production update at source revision `0aea703163b97b34ace4763962665de7a7a3b813`, including live repair, new release activation, previous release retention, both launchers present, integrity verification of 36 files in each release, no pending transaction and doctor exit 0. These results apply to the tested development implementation carried into 0.1.0; the version-only release metadata change is validated separately by CI.

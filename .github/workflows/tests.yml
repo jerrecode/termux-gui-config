@@ -74,3 +74,44 @@ jobs:
           export CARGO_HOME="$RUNNER_TEMP/tgc-cargo"
           export RUSTUP_HOME="/home/runner/.rustup"
           TGC_INTEGRATION=1 cargo test --manifest-path bindings/rust/Cargo.toml
+
+  publish-v0-1-0:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v0.1.0]')
+    needs: [test, go-integration, other-bindings]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: termux-gui-config-development-dist
+          path: dist
+      - name: Verify tested artifacts and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd dist
+          sha256sum --check --strict SHA256SUMS
+          test -f termux_gui_config-0.1.0-py3-none-any.whl
+          test -f termux_gui_config-0.1.0.tar.gz
+          cd ..
+          if gh release view v0.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing replacement." >&2
+            exit 1
+          fi
+          gh release create v0.1.0 \
+            dist/termux_gui_config-0.1.0-py3-none-any.whl \
+            dist/termux_gui_config-0.1.0.tar.gz \
+            dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Termux GUI Config 0.1.0" \
+            --notes-file docs/RELEASE-0.1.0.md \
+            --latest
+          gh release view v0.1.0 --repo "$GITHUB_REPOSITORY" --json tagName,url,isDraft,isPrerelease,assets
