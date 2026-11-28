@@ -47,6 +47,10 @@ def _locked(paths):
     private_directory(paths.data)
     if not os.path.lexists(base):
         private_directory(base)
+    # A failed first publication (including older Android builds lacking
+    # os.link) can leave only an empty private directory. Never adopt a
+    # nonempty unmarked directory or a symlink.
+    if not _owned_marker(base) and _owned_dir(base) and stat.S_IMODE(base.stat().st_mode)==0o700 and not any(base.iterdir()):
         publish_new(base/".owner",MARK)
     if not _owned_marker(base):
         raise ValueError("unowned installation directory: "+str(base))

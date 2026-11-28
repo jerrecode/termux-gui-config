@@ -8,6 +8,7 @@ import struct
 import hashlib
 from importlib.resources import files, as_file
 from .errors import AcquisitionError
+from .publication import publish_staged
 
 DEFAULT_FONT = "fonts/font.ttf"
 MAX_FONT_BYTES = 32 * 1024 * 1024
@@ -132,15 +133,16 @@ def _copy_font(source, target):
             stream.flush()
             os.fsync(stream.fileno())
         _font_info(name)
-        try:
-            os.link(name, target, follow_symlinks=False)
-        except FileExistsError:
+        if not publish_staged(name,target):
             return False
         from .appearance import sync_directory
         sync_directory(target.parent)
         return True
     finally:
-        os.unlink(name)
+        try:
+            os.unlink(name)
+        except FileNotFoundError:
+            pass
 
 
 def initialize_fonts(home=None, *, fallback_sources=None, bundled_fallback=True):

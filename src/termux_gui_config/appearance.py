@@ -7,6 +7,7 @@ import re
 import stat
 import tempfile
 import tomllib
+from .publication import publish_staged
 
 NAME=re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 DEFAULT_PALETTE="oled-blue"
@@ -64,14 +65,15 @@ def publish_bytes(path, data):
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        try:
-            os.link(tmp,path,follow_symlinks=False)
-        except FileExistsError:
+        if not publish_staged(tmp,path):
             return False
         sync_directory(path.parent)
         return True
     finally:
-        os.unlink(tmp)
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
 
 def normalize_pack(name):
     return DEFAULT_PACK if name==LEGACY_PACK else name

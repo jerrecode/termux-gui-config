@@ -15,6 +15,7 @@ def capabilities():
             "python_supported":sys.version_info>=(3,11),
             "tools":{name:shutil.which(name) for name in ("bash","sh","git","pkg","go","rustc","node","cc","termux-info")},
             "python_modules":{name:importlib.util.find_spec(name) is not None for name in ("pip","setuptools","wheel","build","tomlkit","termuxgui")},
+            "python_hardlink_api":callable(getattr(os,"link",None)),
             "native_custom_font_support":"not established",
             "android_system_palette_support":False}
 
