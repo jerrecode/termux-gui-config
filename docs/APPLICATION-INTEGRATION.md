@@ -1,6 +1,6 @@
 # Generic integration contract (schema v1)
 
-The namespace owner is jerrecode/termux-gui-config. Do not recreate its bootstrap in consumer repositories. Require Python 3.11+ only for the shared manager, not for unrelated renderers. On authorized installation, detect the manager (PATH and ~/.local/bin), install from a pinned revision when absent, then execute:
+The namespace owner is jerrecode/termux-gui-config. Do not recreate its bootstrap in consumer repositories. The shared manager and Python SDK require Python 3.11+; unrelated renderers need not use Python. On authorized installation, detect the manager (PATH and ~/.local/bin), install from a pinned revision when absent, then execute:
 
 ~~~bash
 termux-gui-config check --repair --json --offline

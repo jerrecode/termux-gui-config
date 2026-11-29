@@ -1,6 +1,6 @@
 # Termux GUI Config
 
-Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Development version 0.1.1.dev0 (last published release 0.1.0). First release: managed installation, core acceptance and full disposable software lifecycle verified on Android 16/aarch64 with Python 3.14.10. See the release notes for remaining validation limitations.
+Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Source version 0.1.1; see [GitHub Releases](https://github.com/jerrecode/termux-gui-config/releases) for published versions. First release: managed installation, core acceptance and full disposable software lifecycle verified on Android 16/aarch64 with Python 3.14.10. See the release notes for remaining validation limitations.
 
 ## Install and activate
 

@@ -1,11 +1,14 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.1
 
 - Resolve application-specific fonts from config.toml, appearance.toml and fonts.toml, including explicit configuration and the legacy TFSW namespace; retain per-key inheritance and source provenance.
 - Restrict automatically discovered dedicated font files to font selection so they cannot alter palettes or icon packs.
 - Extend disposable installed-package lifecycle acceptance to cover named consumer font precedence, isolation and configuration preservation across install/update/rollback/uninstall.
 
+
+- Document separately installed consumer SDKs, checksum-pinned offline wheels, isolated imports, exact version checks and migration for both named consumers.
+- Verify built wheel and source distribution against package source, with isolated manager and consumer runtime acceptance in the existing CI matrix.
 
 ## 0.1.0 (2026-11-28)
 
