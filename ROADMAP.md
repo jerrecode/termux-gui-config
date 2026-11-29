@@ -32,3 +32,13 @@ checks on Android 16/aarch64/Python 3.14.10 and both exact-revision CI runs.
 VidSem's reviewed v0.1.0 isolated import and component rendering evidence
 are recorded separately from full consumer acceptance. Remaining evidence
 gaps and the owner's source-license decision remain visible; no new scope.
+
+Stable maintenance v0.1.1 (cb04f3f9b988322d07fde7b57eca3cb1d5975bb3)
+was published after successful [release CI](https://github.com/jerrecode/termux-gui-config/actions/runs/46273367245).
+Owner's subsequent physical Termux transcript verifies the production managed
+update, seven resource stages, current/previous release integrity and the
+actual published wheel/sdist with 36 files and independent isolated SDK
+installation. See [device validation](docs/DEVICE-VALIDATION.md). The frozen
+scope is unchanged; no further implementation justified by these results.
+Android 15, physical network-disconnection confirmation, full actual consumer
+visual/filter acceptance and source licensing remain separate evidence gaps.

@@ -109,9 +109,9 @@ User-supplied physical Termux output at TFSW revision `dbbff5adb4f3a387f02beeb5c
 - Actual portrait layout at density 2.625: content 1012 x 2193 px, browser 1012 x 1650 px (75.2% height), header/path/navigation/footer each 126 px. This verifies the corrected consumer geometry in the measured portrait state, not rotation or visual color/font fidelity.
 - Installed consumer suite: 195 executed, 194 passed, one error in test_hardlink_fallback because Android Python lacks os.link. Native layout, session, filter and shared-config tests passed. The error is in consumer copy-publication coverage, not the SDK's already-verified Android publication implementation.
 
-Native visual and interactive filter acceptance, fully disconnected airplane mode, and the full consumer release gate remain open. No device verification of this development font-override correction has yet been performed.
+Native visual and interactive filter acceptance, fully disconnected airplane mode, and the full consumer release gate remain open. At this historical checkpoint the development font-override correction had not yet been tested on-device; see the subsequent acceptance records.
 
-### Development font-override acceptance (pending on Android)
+### Development font-override acceptance procedure (historical)
 
 The disposable `scripts/device-lifecycle-acceptance.sh` now also creates independent TFSW and VidSem application fixtures, validates legacy and explicit font precedence, checks that a dedicated application font file cannot override the palette, and compares fixture hashes before and after resolution, update, rollback and uninstall. Use a checkout of `fix/application-font-overrides`; the script builds the candidate in a temporary HOME and does not activate it in the real installation. The existing ten lifecycle checks remain mandatory. Record the exact revision and report the two additional checks separately from previous v0.1.0 device evidence.
 
@@ -148,3 +148,45 @@ not a test of a subsequently versioned release artifact.
 - Android 15, physically disconnected airplane mode with Wi-Fi disabled,
   complete consumer graphical appearance and interactive filter validation
   remain unverified. Do not equate a snapshot or handshake with rendered pixels.
+
+### Published v0.1.1 physical distribution and production update: PASS (2026-11-29)
+
+Owner-supplied Termux transcript identifies the exact stable source
+`cb04f3f9b988322d07fde7b57eca3cb1d5975bb3`, Python 3.14.10 and Android/aarch64
+(kernel 6.1.162-android14-11; kernel branch name is not the Android OS version).
+The preceding device lifecycle report identified Android 16.
+
+- Production checkout fast-forwarded to the stable tag; managed offline update
+  built and activated 0.1.1. Doctor and explicit offline repair returned 0,
+  all seven resource stages OK, current and previous releases each verified
+  36 files, both launchers present, no pending transaction. Existing OLED Blue,
+  Material Design and FiraCode Bold selections remained available.
+- The local source-built wheel digest differed from the published wheel;
+  reproducible byte-identical builds are not claimed. The published wheel
+  was separately downloaded and checked against the pinned manifest.
+- Downloaded SHA256SUMS and both distributions passed SHA-256 verification.
+  Running the released scripts/verify-distributions.py against these assets
+  on physical Termux returned ok=true, version=0.1.1,
+  package_files_verified=36, isolated_manager_and_consumer=passed,
+  native_gui_rendering=not tested. The wheel digest was
+  d4ef4ab8dc1dc9cce508317b80d3b65fefe59e8172e12e0c8cc6f5e5869f8919;
+  sdist digest c13da3f7acb83ecb72de10e252d9a539bc74856f0b499740e61862923dbf1396.
+  This completes physical acceptance of the published SDK distribution,
+  including independent installed environments, isolated imports, per-app
+  snapshots, shared tokens, classification/filter contracts and read-only
+  preservation tested by that script. It does not execute consumer GUIs.
+- The production FSWidgets snapshot output was truncated in the transcript;
+  the production VidSem snapshot was not shown. The independent installed
+  named-consumer fixtures did pass. Actual downstream application migration
+  is not established by this test.
+- An optional live consumer wheel install stopped before any mutation because
+  CONSUMER_PYTHON was unset. This is the intentional interpreter guard, not
+  an SDK failure; do not bypass consumer version checks or upgrade active
+  environments independently of their reviewed dependency migration.
+
+The transcript labels the test disconnected, but does not explicitly confirm
+that airplane mode was enabled and Wi-Fi disabled. Offline local installation
+is verified; physical network disconnection remains unconfirmed. Android 15,
+complete actual consumer visual/interactive filtering acceptance and the
+owner's source-license decision remain outstanding. No new release required
+by these results. Published tags and artifacts remain immutable.
