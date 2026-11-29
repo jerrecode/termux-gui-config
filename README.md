@@ -17,7 +17,7 @@ termux-gui-config check --repair --json --offline
 
 The managed installer stages a wheel in XDG_DATA_HOME (default ~/.local/share), smoke-tests it, initializes shared resources, and publishes launchers in ~/.local/bin. It adds a managed Bash source block unless --no-shell-integration is passed. Activation exports the canonical paths and adds ~/.local/bin to PATH. A child installer cannot modify its parent's environment.
 
-Offline source installation requires pip, setuptools and wheel already installed; use bash install.sh --offline. Build isolation otherwise obtains build dependencies. To import the SDK from an application's Python environment, install the wheel in that environment separately.
+Offline source installation requires pip, setuptools and wheel already installed; use bash install.sh --offline. Build isolation otherwise obtains build dependencies. The managed CLI's private software tree does not install an importable SDK into another interpreter. Install the verified wheel in the actual consumer environment separately; Python -I ignores PYTHONPATH and user-site packages. See [the isolated runtime installation and diagnostic contract](docs/APPLICATION-INTEGRATION.md).
 
 ~~~bash
 python -m pip install build

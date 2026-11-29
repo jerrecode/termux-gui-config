@@ -114,3 +114,37 @@ Native visual and interactive filter acceptance, fully disconnected airplane mod
 ### Development font-override acceptance (pending on Android)
 
 The disposable `scripts/device-lifecycle-acceptance.sh` now also creates independent TFSW and VidSem application fixtures, validates legacy and explicit font precedence, checks that a dedicated application font file cannot override the palette, and compares fixture hashes before and after resolution, update, rollback and uninstall. Use a checkout of `fix/application-font-overrides`; the script builds the candidate in a temporary HOME and does not activate it in the real installation. The existing ten lifecycle checks remain mandatory. Record the exact revision and report the two additional checks separately from previous v0.1.0 device evidence.
+
+### Exact maintenance-candidate Android acceptance: PASS
+
+Owner-supplied transcript (2026-11-28) records the verified detached source
+`9d0a84208c3ca95e99c542a45b26d61bee9c1031`, Android-16-aarch64-64bit-ELF,
+Python 3.14.10, `ok=true`, `actual_termux=true`. All twelve disposable
+lifecycle checks passed: offline managed install, custom palette and icon
+preservation, terminal font/settings preservation, fresh Bash startup,
+offline update, rollback, release integrity, uninstall, shared resource
+preservation, application font precedence/isolation and application config
+preservation across lifecycle. Exact-revision CI runs
+[46168093174](https://github.com/jerrecode/termux-gui-config/actions/runs/46168093174)
+and [46168109752](https://github.com/jerrecode/termux-gui-config/actions/runs/46168109752)
+completed successfully. This is acceptance of the functional correction,
+not a test of a subsequently versioned release artifact.
+
+### Downstream evidence reviewed 2026-11-29
+
+- TFSW dbbff5a: installed SDK v0.1.0 and resource repair, GUI handshake,
+  named appearance and measured portrait allocation passed; 194/195 installed
+  tests passed. The downstream [copy-publication defect](https://github.com/jerrecode/termux-fswidgets/issues/1)
+  remains open. Complete visual/filter acceptance is not established.
+- VidSem d936967: its integration documentation and adapter record the
+  separately installed v0.1.0 wheel (SHA-256
+  f0bf7a2c67c0652347f6a0d74576c10909bca98e75468d3a07430adde17e7432),
+  isolated SDK import, shared resource repair and resolved appearance.
+  Owner reports native shared-memory visual acceptance, touch/rendering and
+  196/196 native engine tests at 32244de and 8/8 real-video annotation tests at
+  f97eba9. These are consumer component observations at the indicated
+  revisions, not full GUI acceptance or evidence against SDK 0.1.1.
+  The consumer's native renderer uses existing semantic color tokens.
+- Android 15, physically disconnected airplane mode with Wi-Fi disabled,
+  complete consumer graphical appearance and interactive filter validation
+  remain unverified. Do not equate a snapshot or handshake with rendered pixels.

@@ -25,3 +25,10 @@ Additional physical evidence: live offline repair and generic app snapshot resol
 Verified physical lifecycle and regression baseline: 76192722ba70593aa34ad497e53879b182c4dce4, CI 46131987454, 48 Python tests per version (3.11/3.13/3.14), both device harnesses, all language integrations passed. User-run Android lifecycle acceptance reports all ten checks passed. No additional scope authorized.
 
 Release authorization: 0.1.0 requested by the owner after production Android update and doctor passed (current and previous release integrity both verified, 36 files each). Release packaging is gated on the full CI suite. No remaining evidence gap is represented as a passed test, and no source-wide license is granted by this release. Scope stays frozen.
+
+Maintenance evidence (2026-11-29): the exact font-resolution candidate
+9d0a84208c3ca95e99c542a45b26d61bee9c1031 passed twelve disposable lifecycle
+checks on Android 16/aarch64/Python 3.14.10 and both exact-revision CI runs.
+VidSem's reviewed v0.1.0 isolated import and component rendering evidence
+are recorded separately from full consumer acceptance. Remaining evidence
+gaps and the owner's source-license decision remain visible; no new scope.
