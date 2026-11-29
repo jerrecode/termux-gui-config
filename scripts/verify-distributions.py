@@ -86,8 +86,8 @@ def verify_runtime(wheel):
         xdg = root / "app-config"
         env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(xdg),
                "PIP_NO_INDEX": "1", "PIP_DISABLE_PIP_VERSION_CHECK": "1",
-               "PYTHONPATH": str(ROOT / "src")}
-        for key in ("XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "PYTHONHOME",
+               "PIP_CONFIG_FILE": os.devnull}
+        for key in ("XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "PYTHONHOME", "PYTHONPATH",
                     "PIP_TARGET", "PIP_PREFIX", "PIP_USER"):
             env.pop(key, None)
         for key in tuple(env):
@@ -97,10 +97,12 @@ def verify_runtime(wheel):
         consumer = create_env(root / "consumer")
         install(manager, wheel, env)
         cli = manager.parent / "termux-gui-config"
+        require(run(cli, "--version", env=env).strip() == VERSION, "manager version mismatch")
         report = json.loads(run(cli, "check", "--repair", "--json", "--offline", env=env))
         require(report["ok"], "independent manager repair failed")
+        isolated = {**env, "PYTHONPATH": str(ROOT / "src")}
         missing = run(consumer, "-I", "-B", "-c",
-                      "import importlib.util; print(importlib.util.find_spec('termux_gui_config'))", env=env)
+                      "import importlib.util; print(importlib.util.find_spec('termux_gui_config'))", env=isolated)
         require(missing.strip() == "None", "manager leaked SDK into isolated consumer")
         # A deliberately poisoned PYTHONPATH remains ignored by -I.
         install(consumer, wheel, env)
@@ -151,7 +153,7 @@ assert vid.filetypes.compile(types=("image","video")).matches("photo.png")
 assert not vid.filetypes.compile(types=("video",)).matches("photo.png")
 print(json.dumps({"sdk": sdk.__version__, "module": sdk.__file__, "snapshot": vid.as_dict()}))
 '''
-        result = json.loads(run(consumer, "-I", "-B", "-c", code, VERSION, xdg, home, env=env))
+        result = json.loads(run(consumer, "-I", "-B", "-c", code, VERSION, xdg, home, env=isolated))
         manager_snapshot = json.loads(run(cli, "config", "resolve", "--app", "termux-vidsem", "--json", env=env))
         require(result["snapshot"] == manager_snapshot, "CLI/SDK snapshot contract differs")
         require((tree(home), tree(xdg)) == before, "read-only resolution modified resources")
