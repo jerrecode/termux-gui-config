@@ -1,6 +1,6 @@
 # Termux GUI Config
 
-Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Version 0.1.0. First release: managed installation, core acceptance and full disposable software lifecycle verified on Android 16/aarch64 with Python 3.14.10. See the release notes for remaining validation limitations.
+Independent owner of the shared Termux GUI namespace. Python 3.11+; no mandatory GUI binding or third-party runtime library. Source version 0.1.1; see [GitHub Releases](https://github.com/jerrecode/termux-gui-config/releases) for published versions. First release: managed installation, core acceptance and full disposable software lifecycle verified on Android 16/aarch64 with Python 3.14.10. See the release notes for remaining validation limitations.
 
 ## Install and activate
 
@@ -17,7 +17,7 @@ termux-gui-config check --repair --json --offline
 
 The managed installer stages a wheel in XDG_DATA_HOME (default ~/.local/share), smoke-tests it, initializes shared resources, and publishes launchers in ~/.local/bin. It adds a managed Bash source block unless --no-shell-integration is passed. Activation exports the canonical paths and adds ~/.local/bin to PATH. A child installer cannot modify its parent's environment.
 
-Offline source installation requires pip, setuptools and wheel already installed; use bash install.sh --offline. Build isolation otherwise obtains build dependencies. To import the SDK from an application's Python environment, install the wheel in that environment separately.
+Offline source installation requires pip, setuptools and wheel already installed; use bash install.sh --offline. Build isolation otherwise obtains build dependencies. The managed CLI's private software tree does not install an importable SDK into another interpreter. Install the verified wheel in the actual consumer environment separately; Python -I ignores PYTHONPATH and user-site packages. See [the isolated runtime installation and diagnostic contract](docs/APPLICATION-INTEGRATION.md).
 
 ~~~bash
 python -m pip install build
@@ -44,7 +44,7 @@ Use `bash install.sh --install-dependencies` to authorize installing missing Pyt
   fonts -> ../fonts
 ~/.termux/fonts/
 $XDG_CONFIG_HOME/termux-gui-config/env.sh
-$XDG_CONFIG_HOME/<application-id>/{config,appearance,filetypes}.toml
+$XDG_CONFIG_HOME/<application-id>/{config,appearance,fonts,filetypes}.toml
 ~~~
 
 The ordinary Termux terminal configuration is independent. A local terminal font may seed a copy but is never modified. App overrides inherit omitted shared settings. The TFSW legacy directory ~/.config/tfsw and old material-tfsw pack name remain supported.

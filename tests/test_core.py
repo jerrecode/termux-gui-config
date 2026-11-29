@@ -91,3 +91,60 @@ class CoreTests(unittest.TestCase):
                                 env=env,capture_output=True,text=True)
             self.assertEqual(proc.returncode,0,proc.stderr+proc.stdout)
             self.assertTrue(json.loads(proc.stdout)["ok"])
+
+    def test_application_font_files_and_precedence(self):
+        self.gui.mkdir(parents=True)
+        (self.gui/"fonts.toml").write_text('[fonts]\ndefault="fonts/shared.ttf"\n')
+        for app_id in ("termux-fswidgets", "termux-vidsem", "other-app"):
+            app=self.home/".config"/app_id
+            app.mkdir(parents=True)
+            (app/"config.toml").write_text('[appearance]\nfont="fonts/config.ttf"\n')
+            (app/"appearance.toml").write_text('[appearance]\npalette="oled-cyan"\nfont="fonts/appearance.ttf"\n')
+            font_file=app/"fonts.toml"
+            font_file.write_text('[fonts]\n')
+            snap=resolve(app_id,home=self.home)
+            self.assertEqual(snap.requested["font"],"fonts/appearance.ttf")
+            font_file.write_text('[appearance]\npalette="graphite"\n[fonts]\ndefault="system"\n')
+            snap=resolve(app_id,home=self.home)
+            self.assertEqual(snap.font,"system")
+            self.assertEqual(snap.palette,"oled-cyan")
+            self.assertEqual(snap.provenance["font"],str(font_file))
+            explicit=self.home/"request.toml"
+            explicit.write_text('[appearance]\nfont="system"\n[fonts]\ndefault="fonts/explicit.ttf"\n')
+            snap=resolve(app_id,home=self.home,config=explicit)
+            self.assertEqual(snap.requested["font"],"fonts/explicit.ttf")
+            self.assertEqual(snap.provenance["font"],str(explicit))
+            snap=resolve(app_id,home=self.home,config=explicit,overrides={"font":"system"})
+            self.assertEqual(snap.font,"system")
+            self.assertEqual(snap.provenance["font"],"caller")
+        self.assertEqual(resolve(home=self.home).requested["font"],"fonts/shared.ttf")
+        self.assertFalse((self.gui/"palettes").exists())
+
+    def test_legacy_application_font_inheritance_and_isolation(self):
+        old=self.home/".config/tfsw"
+        old.mkdir(parents=True)
+        path=old/"fonts.toml"
+        path.write_text('[fonts]\ndefault="system"\n')
+        app=self.home/".config/termux-fswidgets"
+        app.mkdir()
+        (app/"appearance.toml").write_text('[appearance]\npalette="oled-cyan"\n')
+        snap=resolve("termux-fswidgets",home=self.home)
+        self.assertEqual(snap.font,"system")
+        self.assertEqual(snap.provenance["font"],str(path))
+        self.assertNotEqual(resolve("termux-vidsem",home=self.home).provenance["font"],str(path))
+        (app/"config.toml").write_text('[appearance]\nfont="fonts/new.ttf"\n')
+        self.assertEqual(resolve("termux-fswidgets",home=self.home).requested["font"],"fonts/new.ttf")
+        self.assertFalse((self.home/".termux").exists())
+
+    def test_invalid_application_font_config_fails_read_only(self):
+        app=self.home/".config/termux-vidsem"
+        app.mkdir(parents=True)
+        p=app/"fonts.toml"
+        for invalid in ('schema_version=2\n[fonts]\ndefault="system"\n',
+                        'fonts="system"\n',
+                        '[fonts]\ndefault=42\n'):
+            p.write_text(invalid)
+            with self.assertRaises(ValueError):
+                resolve("termux-vidsem",home=self.home)
+            self.assertEqual(p.read_text(),invalid)
+        self.assertFalse((self.home/".termux").exists())

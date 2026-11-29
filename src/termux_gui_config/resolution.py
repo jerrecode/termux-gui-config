@@ -44,7 +44,7 @@ def resolve(app_id=None, *, home=None, config=None, overrides=None, catalogue=No
     values = {"palette":"oled-blue","icon_pack":PACK,"font":"fonts/font.ttf"}
     provenance = dict.fromkeys(values,"packaged")
     diagnostics = []
-    def merge(data, source, kind="appearance"):
+    def merge(data, source, kind="appearance", *, font_only=False):
         schema(data)
         table = data.get(kind,{})
         if not isinstance(table,dict):
@@ -57,6 +57,8 @@ def resolve(app_id=None, *, home=None, config=None, overrides=None, catalogue=No
             if isinstance(browser,dict) and "icon_pack" in browser:
                 table.setdefault("icon_pack",browser["icon_pack"])
         for k in values.keys() & table.keys():
+            if font_only and k != "font":
+                continue
             v=table[k]
             if not isinstance(v,str):
                 raise ValueError(f"{source}: {k} must be a string")
@@ -64,6 +66,13 @@ def resolve(app_id=None, *, home=None, config=None, overrides=None, catalogue=No
                 continue
             values[k]=v
             provenance[k]=str(source)
+    def merge_application(path, *, font_only=False):
+        data = read_toml(path)
+        # Match the consumer's per-file ordering: fonts.default wins over
+        # appearance.font in the same file, while omitted keys inherit.
+        merge(data, path, font_only=font_only)
+        merge(data, path, "fonts")
+
     legacy=root.parent/"icons.toml"
     if os.path.lexists(legacy):
         try:
@@ -84,12 +93,11 @@ def resolve(app_id=None, *, home=None, config=None, overrides=None, catalogue=No
         if app_id=="termux-fswidgets":
             dirs.insert(0,paths.config/"tfsw")
         for d in dirs:
-            for p in (d/"config.toml",d/"appearance.toml"):
+            for p in (d/"config.toml",d/"appearance.toml",d/"fonts.toml"):
                 if os.path.lexists(p):
-                    merge(read_toml(p),p)
+                    merge_application(p, font_only=p.name == "fonts.toml")
     if config is not None:
-        p=Path(config)
-        merge(read_toml(p),p)
+        merge_application(Path(config))
     if overrides is not None:
         merge({"appearance":dict(overrides)},"caller")
     requested=dict(values)

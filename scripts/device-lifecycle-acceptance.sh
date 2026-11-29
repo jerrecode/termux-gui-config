@@ -77,6 +77,38 @@ require(snapshot["palette"]=="acceptance-custom" and snapshot["icon_pack"]=="acc
 require(snapshot["colors"]["accent_primary"]=="#4288EE","custom color not resolved")
 require(not snapshot["diagnostics"],"unexpected resolver diagnostics")
 require_resources(before,"repair")
+# Exercise the installed SDK's application-specific font contract without
+# changing shared appearance or the terminal font. Distinct named consumers
+# must inherit independently, including the legacy TFSW configuration path.
+config_home=home/".config"
+legacy=config_home/"tfsw"/"fonts.toml"
+legacy.parent.mkdir(parents=True)
+legacy.write_text('[fonts]\ndefault="system"\n')
+fsapp=config_home/"termux-fswidgets"/"appearance.toml"
+fsapp.parent.mkdir(parents=True)
+fsapp.write_text('[appearance]\npalette="oled-cyan"\n')
+vidapp=config_home/"termux-vidsem"/"fonts.toml"
+vidapp.parent.mkdir(parents=True)
+vidapp.write_text('[appearance]\npalette="graphite"\n[fonts]\n')
+explicit=config_home/"acceptance-explicit.toml"
+explicit.write_text('[appearance]\nfont="system"\n[fonts]\ndefault="fonts/font.ttf"\n')
+app_files=(legacy,fsapp,vidapp,explicit)
+app_before={p:digest(p) for p in app_files}
+def verify_application_contract():
+    fs=invoke(exe,"config","resolve","--app","termux-fswidgets","--json")
+    vid=invoke(exe,"config","resolve","--app","termux-vidsem","--json")
+    shared=invoke(exe,"config","resolve","--json")
+    override=invoke(exe,"config","resolve","--app","termux-fswidgets","--config",explicit,"--json")
+    require(fs["font"]=="system" and fs["provenance"]["font"]==str(legacy),"legacy application font not resolved")
+    require(fs["palette"]=="oled-cyan","application palette not resolved")
+    require(vid["font"]==shared["font"] and vid["provenance"]["font"]==shared["provenance"]["font"],"omitted application font did not inherit")
+    require(vid["palette"]==shared["palette"]=="acceptance-custom","dedicated font file changed palette")
+    require(override["font"]=="fonts/font.ttf" and override["provenance"]["font"]==str(explicit),"explicit font precedence failed")
+    require(override["font_resource"]["available"],"explicit font resource unavailable")
+    require(all(x["icon_pack"]=="acceptance-custom" and not x["diagnostics"] for x in (fs,vid,shared,override)),"application resolution diagnostics or icon regression")
+    require(all(digest(p)==app_before[p] for p in app_files),"application resolution modified configuration")
+    require_resources(before,"application resolution")
+verify_application_contract()
 # Start a new Bash process without inheriting any of the generated exports.
 out=subprocess.check_output(["bash","--noprofile","--rcfile",str(home/".bashrc"),"-ic",
     'printf "%s\\n" "$TERMUX_GUI_HOME"; command -v termux-gui-config'],text=True,stderr=subprocess.PIPE)
@@ -85,13 +117,16 @@ print("Testing isolated update and rollback...",file=sys.stderr,flush=True)
 second=invoke("bash",source/"update.sh","--offline")
 require(second["release"]!=first["release"],"update did not stage new release")
 require(invoke(exe,"doctor","--json")["installation"]["current"]["integrity"]["ok"],"updated release integrity failed")
+verify_application_contract()
 require(invoke(exe,"rollback","--json")["active"]==first["release"],"rollback did not restore first release")
 require(invoke(exe,"doctor","--json")["ok"],"rollback doctor failed")
 require_resources(before,"update or rollback")
+verify_application_contract()
 print("Testing isolated uninstall...",file=sys.stderr,flush=True)
 invoke(exe,"uninstall","--json")
 require(not exe.exists() and not (home/".local/bin/tgc").exists(),"launchers survived uninstall")
 require_resources(before,"uninstall")
+require(all(digest(p)==app_before[p] for p in app_files),"uninstall modified application configuration")
 require((gui/"fonts").is_symlink() and os.readlink(gui/"fonts")=="../fonts","font alias was modified")
 require(all(digest(termux/name)==value for name,value in terminal.items()),"terminal files changed")
 require((home/".bashrc").read_text()=="# preserve existing shell content\n","uninstall modified unrelated Bash configuration")
@@ -99,5 +134,6 @@ print(json.dumps({"ok":True,"actual_termux":platform.system()=="Android" or bool
     "platform":platform.platform(),"python":platform.python_version(),"revision":os.environ["TGC_TEST_REVISION"],
     "checks":["offline managed install","custom palette preservation","custom icon pack preservation",
     "terminal font and settings preservation","fresh Bash startup","offline update","rollback",
-    "release integrity","uninstall","shared resource preservation"]},indent=2))
+    "release integrity","uninstall","shared resource preservation","application font precedence and isolation",
+    "application config preservation across lifecycle"]},indent=2))
 PY

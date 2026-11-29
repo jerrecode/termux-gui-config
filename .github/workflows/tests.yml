@@ -20,6 +20,7 @@ jobs:
       - run: python -m pip install build setuptools wheel
       - run: python -m build
       - run: python -m pip install dist/*.whl
+      - run: python scripts/verify-distributions.py
       - run: python -m unittest discover -s tests -v
       - run: termux-gui-config --version
       - run: for script in *.sh scripts/*.sh; do bash -n "$script" || exit; done
@@ -115,3 +116,61 @@ jobs:
             --notes-file docs/RELEASE-0.1.0.md \
             --latest
           gh release view v0.1.0 --repo "$GITHUB_REPOSITORY" --json tagName,url,isDraft,isPrerelease,assets
+
+  publish-v0-1-1:
+    # Deliberate owner-authorized promotion only. No publication from a PR.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v0.1.1]')
+    needs: [test, go-integration, other-bindings]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: termux-gui-config-development-dist
+          path: dist
+      - name: Verify candidate lineage, tested assets and publish new patch only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          reviewed=9d0a84208c3ca95e99c542a45b26d61bee9c1031
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$reviewed" "$GITHUB_SHA"
+          git diff --exit-code "$reviewed" "$GITHUB_SHA" -- src bindings ':!src/termux_gui_config/__init__.py'
+          git show "$reviewed:src/termux_gui_config/__init__.py" | sed 's/"0.1.1.dev0"/"0.1.1"/' | cmp - src/termux_gui_config/__init__.py
+          git show "$reviewed:pyproject.toml" | sed 's/"0.1.1.dev0"/"0.1.1"/' | cmp - pyproject.toml
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          wheel=termux_gui_config-0.1.1-py3-none-any.whl
+          sdist=termux_gui_config-0.1.1.tar.gz
+          test -f "dist/$wheel"
+          test -f "dist/$sdist"
+          test "$(wc -l < dist/SHA256SUMS)" = 2
+          if gh release view v0.1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing replacement." >&2
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.1.1" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing replacement." >&2
+            exit 1
+          fi
+          gh release create v0.1.1 "dist/$wheel" "dist/$sdist" dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "Termux GUI Config 0.1.1" --notes-file docs/RELEASE-0.1.1.md
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          gh release download v0.1.1 --repo "$GITHUB_REPOSITORY" --dir "$tmp"
+          cmp dist/SHA256SUMS "$tmp/SHA256SUMS"
+          (cd "$tmp" && sha256sum --check --strict SHA256SUMS)
+          gh release edit v0.1.1 --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.1.1" --jq .sha)" = "$GITHUB_SHA"
+          mkdir "$tmp/published"
+          gh release download v0.1.1 --repo "$GITHUB_REPOSITORY" --dir "$tmp/published"
+          cmp dist/SHA256SUMS "$tmp/published/SHA256SUMS"
+          (cd "$tmp/published" && sha256sum --check --strict SHA256SUMS)
+          gh release view v0.1.1 --repo "$GITHUB_REPOSITORY" --json tagName,url,isDraft,isPrerelease,assets
