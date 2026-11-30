@@ -108,3 +108,7 @@ CI builds and installs wheels before running regression tests. See [configuratio
 ## Development verification
 
 The frozen [roadmap](ROADMAP.md) governs completion. [Language bindings](bindings/README.md) and [initialization/recovery](docs/INITIALIZATION.md) document the existing implementation. Run `python scripts/benchmark.py` after installing the SDK to measure performance on the actual target environment. The benchmark uses disposable homes and reports wall-clock latency and process peak RSS.
+
+## Agent handoff
+
+See [AGENTS.md](AGENTS.md) and [TODO.md](TODO.md) for the current repository responsibilities, verified maintenance baseline, existing evidence gaps and safe continuation procedure. The frozen roadmap is unchanged.
